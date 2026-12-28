@@ -6,6 +6,21 @@ PKG=app.gyrolet.mpvrx
 mkdir -p shots logs
 step() { echo "=== $(date -u +%H:%M:%S) $*"; }
 
+step "prepare test media"
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+fi
+mkdir -p media
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -c:v libx264 -pix_fmt yuv420p -c:a aac media/h264.mp4
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -c:v libx265 -tag:v hvc1 -c:a aac media/h265.mkv
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -c:v mpeg4 -c:a libmp3lame media/legacy.avi
+ffmpeg -y -loglevel error -f lavfi -i sine=frequency=440:sample_rate=44100 -t 6 -c:a libmp3lame media/audio.mp3
+ffmpeg -y -loglevel error -f lavfi -i sine=frequency=440:sample_rate=44100 -t 6 -c:a flac media/flac.flac
+printf '1\n00:00:00,500 --> 00:00:04,000\nBemo View SRT subtitle test\n\n2\n00:00:04,200 --> 00:00:06,000\nSecond subtitle line\n' > media/h264.srt
+printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,36,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,20,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:05.00,Default,,0,0,0,,ASS subtitle test line\n' > media/h264.ass
+ffmpeg -y -loglevel error -i media/h264.mp4 -c copy -f hls -hls_time 2 -hls_list_size 0 media/hls.m3u8
+ls -la media
+
 step "wait for device"
 timeout 300 adb wait-for-device || echo "wait-for-device timed out"
 timeout 120 adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || echo "boot not confirmed"
@@ -93,4 +108,5 @@ shot 04-subtitles-menu
 timeout 60 adb logcat -d > logs/logcat-subtitles.txt 2>/dev/null || true
 
 step "done"
+pkill -f "http.server" >/dev/null 2>&1 || true
 ls -la shots logs
