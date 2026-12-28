@@ -68,6 +68,15 @@ jobs:
         with:
           name: bemo-view-release-apk
           path: rel/*.apk
+      - name: Collect arm64 release APK for handover
+        run: |
+          mkdir -p arm
+          find out -name '*arm64-v8a*signed.apk' -exec cp {} arm/app-standard-arm64-v8a-release-signed.apk \;
+          ls -la arm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bemo-view-arm64-apk
+          path: arm/*.apk
 
   emulator-tests:
     name: Emulator tests and screenshots

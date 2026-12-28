@@ -6,6 +6,10 @@ on:
       run_id:
         description: Run id that holds the bemo-view-apk artifact
         required: true
+      api_level:
+        description: Emulator API level
+        required: false
+        default: '30'
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
       - name: Run emulator tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ inputs.api_level }}
           target: default
           arch: x86_64
           profile: pixel_5

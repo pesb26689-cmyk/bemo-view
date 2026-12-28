@@ -65,7 +65,7 @@ class SubtitlesPreferences(
 
   val matchSubtitleSizeInPortrait = preferenceStore.getBoolean("sub_match_size_portrait", false)
   val subtitlesInsideVideo = preferenceStore.getBoolean("sub_inside_video", false)
-  val overrideAssSubs = preferenceStore.getBoolean("sub_override_ass")
+  val overrideAssSubs = preferenceStore.getBoolean("sub_override_ass", true)
   val forceRtlSubtitles = preferenceStore.getBoolean("sub_force_ltr", false)
   val blendSubtitlesWithVideo = preferenceStore.getBoolean("sub_blend_with_video", false)
   val removeHI = preferenceStore.getBoolean("sub_remove_hi", false)
