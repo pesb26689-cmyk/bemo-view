@@ -70,7 +70,7 @@ for f in media/*; do timeout 60 adb push "$f" /sdcard/Download/bemotest/ >/dev/n
 timeout 30 adb shell ls /sdcard/Download/bemotest > logs/pushed.txt 2>&1; cat logs/pushed.txt
 
 step "launch app"
-timeout 60 adb shell am start -n $PKG/.MainActivity > logs/start-home.txt 2>&1 || true
+timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > logs/start-home.txt 2>&1 || true
 sleep 25
 shot 01-home
 timeout 60 adb logcat -d > logs/logcat-home.txt 2>/dev/null || true
@@ -87,7 +87,7 @@ play() {
   step "play $name"
   timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
   sleep 2
-  timeout 60 adb shell am start -a android.intent.action.VIEW -d "$uri" -t "$mime" > "logs/start-$name.txt" 2>&1 || true
+  timeout 60 adb shell am start -a android.intent.action.VIEW -d "$uri" -t "$mime" -n $PKG/.ui.player.PlayerActivity > "logs/start-$name.txt" 2>&1 || true
   sleep 20
   shot "play-$name"
   timeout 60 adb logcat -d > "logs/logcat-$name.txt" 2>/dev/null || true
@@ -102,7 +102,7 @@ play hls "http://10.0.2.2:8000/hls.m3u8" "video/mp4"
 
 step "subtitles"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
-timeout 60 adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/bemotest/h264.mp4" -t "video/mp4" >/dev/null 2>&1 || true
+timeout 60 adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/bemotest/h264.mp4" -t "video/mp4" -n $PKG/.ui.player.PlayerActivity >/dev/null 2>&1 || true
 sleep 20
 shot 03-playing-with-subtitles
 tap_text "subtitle"
