@@ -98,7 +98,14 @@ play() {
   timeout 30 adb shell input tap 364 700 >/dev/null 2>&1 || true
   sleep 4
   shot "play-$name"
-  if grep -q "isn't responding" logs/ui.xml 2>/dev/null; then tap_text "wait"; sleep 8; shot "play-$name-after-wait"; fi
+  timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb pull /sdcard/ui.xml logs/ui-$name.xml >/dev/null 2>&1 || true
+  if grep -qi "responding" "logs/ui-$name.xml" 2>/dev/null; then
+    echo "ANR dialog present for $name - tapping Wait"
+    timeout 30 adb shell input tap 364 870 >/dev/null 2>&1 || true
+    sleep 12
+    shot "play-$name-after-wait"
+  fi
   timeout 60 adb shell dumpsys activity activities > "logs/activity-$name.txt" 2>/dev/null || true
   grep -m2 -E 'mResumedActivity|topResumedActivity' "logs/activity-$name.txt" || true
   timeout 60 adb shell dumpsys media_session > "logs/session-$name.txt" 2>/dev/null || true
