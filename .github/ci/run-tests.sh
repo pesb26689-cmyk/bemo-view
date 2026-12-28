@@ -2,7 +2,8 @@
 # Bemo View CI: install the built APK on a fresh emulator, open real test files,
 # capture a screenshot and logcat for each case. Does not modify the app.
 set -u
-PKG=app.gyrolet.mpvrx
+PKG=app.gyrolet.mpvrx.debug
+CLS=app.gyrolet.mpvrx
 mkdir -p shots logs
 step() { echo "=== $(date -u +%H:%M:%S) $*"; }
 
@@ -70,10 +71,14 @@ for f in media/*; do timeout 60 adb push "$f" /sdcard/Download/bemotest/ >/dev/n
 timeout 30 adb shell ls /sdcard/Download/bemotest > logs/pushed.txt 2>&1; cat logs/pushed.txt
 
 step "launch app"
+sleep 15
 timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > logs/start-home.txt 2>&1 || true
 sleep 25
+timeout 60 adb shell dumpsys window > logs/window-home.txt 2>/dev/null || true
+grep -m3 -i 'mCurrentFocus\|mFocusedApp' logs/window-home.txt || true
 shot 01-home
 timeout 60 adb logcat -d > logs/logcat-home.txt 2>/dev/null || true
+grep -m5 -i 'FATAL\|AndroidRuntime' logs/logcat-home.txt || true
 
 step "settings screen"
 tap_text "settings"
@@ -87,7 +92,7 @@ play() {
   step "play $name"
   timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
   sleep 2
-  timeout 60 adb shell am start -a android.intent.action.VIEW -d "$uri" -t "$mime" -n $PKG/.ui.player.PlayerActivity > "logs/start-$name.txt" 2>&1 || true
+  timeout 60 adb shell am start -a android.intent.action.VIEW -d "$uri" -t "$mime" -n $PKG/app.gyrolet.mpvrx.ui.player.PlayerActivity > "logs/start-$name.txt" 2>&1 || true
   sleep 20
   shot "play-$name"
   timeout 60 adb logcat -d > "logs/logcat-$name.txt" 2>/dev/null || true
@@ -102,7 +107,7 @@ play hls "http://10.0.2.2:8000/hls.m3u8" "video/mp4"
 
 step "subtitles"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
-timeout 60 adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/bemotest/h264.mp4" -t "video/mp4" -n $PKG/.ui.player.PlayerActivity >/dev/null 2>&1 || true
+timeout 60 adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/bemotest/h264.mp4" -t "video/mp4" -n $PKG/app.gyrolet.mpvrx.ui.player.PlayerActivity >/dev/null 2>&1 || true
 sleep 20
 shot 03-playing-with-subtitles
 tap_text "subtitle"
