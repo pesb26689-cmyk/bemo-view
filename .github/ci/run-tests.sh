@@ -24,10 +24,11 @@ if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 30 -c:v libx264 -profile:v high -pix_fmt yuv420p -c:a aac media/clip1.mp4
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip2.mp4
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=48000" -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip3.mp4
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 15 -c:v libx265 -tag:v hvc1 -c:a aac media/clip_hevc.mkv
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 15 -c:v libx265 -tag:v hvc1 -c:a aac media/primary.mkv
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 15 -c:v mpeg4 -c:a libmp3lame media/clip_legacy.avi
+printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/primary.srt
 printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/clip1.srt
-printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:29.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/clip1.ass
+printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:29.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/primary.ass
 ls -la media
 
 step "wait for device"
@@ -62,89 +63,88 @@ timeout 60 adb logcat -d > logs/logcat-home.txt 2>/dev/null || true
 
 PLAY="am start -W -a android.intent.action.VIEW -n $PKG/app.gyrolet.mpvrx.ui.player.PlayerActivity"
 
-step "video 1: first frame"
+step "primary video (HEVC/MKV): first frame"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
-timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip1.mp4" -t "video/mp4" > logs/start-clip1.txt 2>&1 || true
-sleep 25
+timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/primary.mkv" -t "video/x-matroska" > logs/start-primary.txt 2>&1 || true
+sleep 20
 shot 02-video-first-frame
 front
 session
-timeout 60 adb logcat -d > logs/logcat-clip1.txt 2>/dev/null || true
-grep ' V mpv ' logs/logcat-clip1.txt 2>/dev/null | sed 's/.*V mpv *: //' > logs/mpv-clip1.txt || true
-grep -m8 -E 'VO:|AO:|Track switched|codec|error' logs/mpv-clip1.txt || true
+timeout 60 adb logcat -d > logs/logcat-primary.txt 2>/dev/null || true
+grep ' V mpv ' logs/logcat-primary.txt 2>/dev/null | sed 's/.*V mpv *: //' > logs/mpv-primary.txt || true
+grep -m8 -E 'VO:|AO:|Track switched|error' logs/mpv-primary.txt || true
 
-step "video 1: controls"
-tap_xy 640 360
+step "controls"
+tap_xy 790 364
 sleep 4
 shot 03-video-controls
 anr_check controls && true
 
-step "video 1: seek forward"
-swipe 900 360 300 360 400
+step "seek forward"
+swipe 1200 364 500 364 400
 sleep 6
 shot 04-video-seek
 session
 
-step "video 1: subtitles srt"
-tap_xy 640 360
+step "subtitles: open menu"
+tap_xy 790 364
 sleep 3
 shot 05-controls-before-subs
-# try the subtitle track button in the controls (right side, above the seek bar)
-tap_xy 1090 300
+tap_xy 1400 300
 sleep 4
 shot 06-subtitle-menu
 anr_check subtitle-menu && true
-tap_xy 640 700
-sleep 3
+tap_xy 790 620
+sleep 4
 shot 07-subtitles-srt
 
-step "video 1: rotation to landscape"
+step "rotation to landscape"
 timeout 30 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
 sleep 5
 shot 08-rotated-landscape
 timeout 30 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 sleep 3
 
-step "video 2: hevc mkv"
+step "secondary video (h264 mp4)"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
-timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip_hevc.mkv" -t "video/x-matroska" > logs/start-hevc.txt 2>&1 || true
-sleep 22
-shot 09-video-hevc
+timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip1.mp4" -t "video/mp4" > logs/start-mp4.txt 2>&1 || true
+sleep 20
+shot 09-video-h264
 front
-timeout 60 adb logcat -d > logs/logcat-hevc.txt 2>/dev/null || true
-grep ' V mpv ' logs/logcat-hevc.txt 2>/dev/null | sed 's/.*V mpv *: //' > logs/mpv-hevc.txt || true
+timeout 60 adb logcat -d > logs/logcat-mp4.txt 2>/dev/null || true
+grep ' V mpv ' logs/logcat-mp4.txt 2>/dev/null | sed 's/.*V mpv *: //' > logs/mpv-mp4.txt || true
 
-step "video 3: legacy avi"
+step "legacy avi"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip_legacy.avi" -t "video/x-msvideo" > logs/start-avi.txt 2>&1 || true
-sleep 22
+sleep 20
 shot 10-video-avi
 front
 timeout 60 adb logcat -d > logs/logcat-avi.txt 2>/dev/null || true
 grep ' V mpv ' logs/logcat-avi.txt 2>/dev/null | sed 's/.*V mpv *: //' > logs/mpv-avi.txt || true
 
-step "playlist: next track"
+step "playlist next"
 timeout 30 adb shell input keyevent KEYCODE_MEDIA_NEXT >/dev/null 2>&1 || true
 sleep 8
 shot 11-playlist-next
 session
 
-step "gestures: brightness up (left half swipe up)"
-swipe 200 600 200 200 500
+step "gestures brightness"
+swipe 250 620 250 200 500
 sleep 3
 shot 12-gesture-brightness
-step "gestures: volume up (right half swipe up)"
-swipe 1000 600 1000 200 500
+step "gestures volume"
+swipe 1300 620 1300 200 500
 sleep 3
 shot 13-gesture-volume
-step "gestures: seek (horizontal swipe)"
-swipe 900 360 300 360 400
+step "gestures seek"
+swipe 1200 364 400 364 400
 sleep 4
 shot 14-gesture-seek
 
