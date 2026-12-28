@@ -22,13 +22,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download APK from run
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk /usr/share/dotnet /opt/hostedtoolcache/CodeQL /opt/ghc || true
+          df -h /
+      - name: Download release APK from run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
-          gh run download "${{ inputs.run_id }}" -n bemo-view-apk -D out --repo "${{ github.repository }}"
+          gh run download "${{ inputs.run_id }}" -n bemo-view-release-apk -D out --repo "${{ github.repository }}" \
+            || gh run download "${{ inputs.run_id }}" -n bemo-view-apk -D out --repo "${{ github.repository }}"
           ls -la out
+          du -sh out
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -37,13 +43,13 @@ jobs:
       - name: Run emulator tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 30
           target: default
           arch: x86_64
           profile: pixel_5
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -partition-size 2048 -camera-back none -camera-front none
           script: bash .github/ci/run-tests.sh
       - name: Upload screenshots and logs
         if: always()

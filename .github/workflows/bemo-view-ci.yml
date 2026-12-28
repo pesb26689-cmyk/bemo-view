@@ -59,6 +59,15 @@ jobs:
         with:
           name: bemo-view-apk
           path: out/*.apk
+      - name: Collect release APK only
+        run: |
+          mkdir -p rel
+          find out -name '*signed*.apk' -exec cp {} rel/ \;
+          ls -la rel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bemo-view-release-apk
+          path: rel/*.apk
 
   emulator-tests:
     name: Emulator tests and screenshots
@@ -78,11 +87,16 @@ jobs:
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
           "$SDKM" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" "cmake;3.22.1" "ndk;27.3.13750724"
-      - name: Download APK
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android/sdk/ndk /usr/share/dotnet /opt/hostedtoolcache/CodeQL /opt/ghc || true
+          df -h /
+      - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: bemo-view-apk
+          name: bemo-view-release-apk
           path: out
+          if-no-files-found: error
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
