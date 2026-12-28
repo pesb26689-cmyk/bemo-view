@@ -21,11 +21,11 @@ session() { timeout 30 adb shell dumpsys media_session 2>/dev/null | grep -m2 -E
 
 step "prepare media"
 if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 30 -c:v libx264 -profile:v high -pix_fmt yuv420p -c:a aac media/clip1.mp4
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip2.mp4
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=48000" -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip3.mp4
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 15 -c:v libx265 -tag:v hvc1 -c:a aac media/primary.mkv
-ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 15 -c:v mpeg4 -c:a libmp3lame media/clip_legacy.avi
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 120 -c:v libx264 -profile:v high -pix_fmt yuv420p -c:a aac media/clip1.mp4
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=660:sample_rate=48000" -t 90 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip2.mp4
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=48000" -t 90 -c:v libx264 -pix_fmt yuv420p -c:a aac media/clip3.mp4
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 120 -c:v libx265 -tag:v hvc1 -c:a aac media/primary.mkv
+ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 90 -c:v mpeg4 -c:a libmp3lame media/clip_legacy.avi
 printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/primary.srt
 printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/clip1.srt
 printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:29.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/primary.ass
@@ -68,7 +68,7 @@ timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/primary.mkv" -t "video/x-matroska" > logs/start-primary.txt 2>&1 || true
-sleep 20
+sleep 10
 shot 02-video-first-frame
 front
 session
@@ -112,7 +112,7 @@ timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip1.mp4" -t "video/mp4" > logs/start-mp4.txt 2>&1 || true
-sleep 20
+sleep 10
 shot 09-video-h264
 front
 timeout 60 adb logcat -d > logs/logcat-mp4.txt 2>/dev/null || true
@@ -123,7 +123,7 @@ timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 timeout 30 adb logcat -c >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/clip_legacy.avi" -t "video/x-msvideo" > logs/start-avi.txt 2>&1 || true
-sleep 20
+sleep 10
 shot 10-video-avi
 front
 timeout 60 adb logcat -d > logs/logcat-avi.txt 2>/dev/null || true
