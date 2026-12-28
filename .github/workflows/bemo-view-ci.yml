@@ -12,7 +12,10 @@ jobs:
   build:
     name: Build standard debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,6 +33,23 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleStandardDebug --no-daemon --max-workers=2 --stacktrace
+      - name: Build signed release APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleStandardRelease --no-daemon --max-workers=2 --stacktrace
+          keytool -genkeypair -keystore release.jks -storepass bemoview -keypass bemoview \
+            -alias bemoview -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Bemo View, OU=Bemo, O=Bemo, L=Cairo, C=EG"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
+          ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort | tail -1)
+          mkdir -p out
+          for f in $(find app/build/outputs/apk/standard/release -name '*.apk'); do
+            base=$(basename "$f" .apk)
+            "$ZIPALIGN" -p -f 4 "$f" "out/${base}-aligned.apk"
+            "$APKSIGNER" sign --ks release.jks --ks-pass pass:bemoview --key-pass pass:bemoview \
+              --out "out/${base}-signed.apk" "out/${base}-aligned.apk"
+          done
+          ls -la out
       - name: Collect APK
         run: |
           mkdir -p out

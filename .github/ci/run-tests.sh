@@ -2,8 +2,7 @@
 # Bemo View CI: install the built APK on a fresh emulator, open real test files,
 # capture a screenshot and logcat for each case. Does not modify the app.
 set -u
-PKG=app.gyrolet.mpvrx.debug
-CLS=app.gyrolet.mpvrx
+PKG=${PKG:-app.gyrolet.mpvrx.debug}
 mkdir -p shots logs
 step() { echo "=== $(date -u +%H:%M:%S) $*"; }
 
@@ -57,12 +56,16 @@ step "start http server for HLS"
 sleep 2
 
 INSTALLED=0
-for APK in $(ls out/*x86_64*.apk out/*universal*.apk out/*.apk 2>/dev/null | awk '!seen[$0]++'); do
+for APK in $(ls out/*release*-signed*.apk out/*signed*.apk out/*universal*.apk out/*x86_64*.apk out/*.apk 2>/dev/null | awk '!seen[$0]++'); do
   step "install $APK ($(stat -c%s "$APK") bytes)"
   if timeout 420 adb install -r -g -t --no-streaming "$APK" > "logs/install-$(basename "$APK").txt" 2>&1; then INSTALLED=1; break; fi
   tail -2 "logs/install-$(basename "$APK").txt"
 done
 if [ "$INSTALLED" != "1" ]; then step "INSTALL FAILED - no APK matched the emulator ABI"; ls -la out; exit 1; fi
+REL=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'app.gyrolet.mpvrx' || true)
+DBG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'app.gyrolet.mpvrx.debug' || true)
+if [ -n "$REL" ]; then PKG=app.gyrolet.mpvrx; elif [ -n "$DBG" ]; then PKG=app.gyrolet.mpvrx.debug; fi
+step "installed package: $PKG"
 timeout 30 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 timeout 30 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 timeout 30 adb shell pm grant $PKG android.permission.READ_MEDIA_VIDEO >/dev/null 2>&1 || true
