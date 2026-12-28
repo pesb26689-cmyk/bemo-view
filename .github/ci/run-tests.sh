@@ -91,18 +91,21 @@ play() {
   local name="$1" uri="$2" mime="$3"
   step "play $name"
   timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
+  timeout 30 adb logcat -c >/dev/null 2>&1 || true
   sleep 5
   timeout 60 adb shell am start -W -a android.intent.action.VIEW -d "$uri" -t "$mime" -n $PKG/app.gyrolet.mpvrx.ui.player.PlayerActivity > "logs/start-$name.txt" 2>&1 || true
   sleep 15
   timeout 30 adb shell input tap 364 700 >/dev/null 2>&1 || true
   sleep 4
   shot "play-$name"
+  if grep -q "isn't responding" logs/ui.xml 2>/dev/null; then tap_text "wait"; sleep 8; shot "play-$name-after-wait"; fi
   timeout 60 adb shell dumpsys activity activities > "logs/activity-$name.txt" 2>/dev/null || true
   grep -m2 -E 'mResumedActivity|topResumedActivity' "logs/activity-$name.txt" || true
   timeout 60 adb shell dumpsys media_session > "logs/session-$name.txt" 2>/dev/null || true
   grep -m4 -E 'state=PlaybackState|metadata:' "logs/session-$name.txt" || true
   timeout 60 adb logcat -d > "logs/logcat-$name.txt" 2>/dev/null || true
-  grep -m6 -E 'mpv .*(AO:|VO:|Track|Video|Audio|duration|Paused|Playing)' "logs/logcat-$name.txt" 2>/dev/null || true
+  grep ' V mpv ' "logs/logcat-$name.txt" 2>/dev/null | sed 's/.*V mpv *: //' > "logs/mpv-$name.txt" || true
+  grep -m10 -E 'Opening|Track:|AO:|VO:|codec|error|failed|DR failed' "logs/mpv-$name.txt" || true
   timeout 60 adb logcat -d > "logs/logcat-$name.txt" 2>/dev/null || true
 }
 
