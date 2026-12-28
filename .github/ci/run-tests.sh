@@ -55,10 +55,13 @@ step "start http server for HLS"
 ( cd media && nohup python3 -m http.server 8000 > ../logs/http.log 2>&1 & )
 sleep 2
 
-APK=$(ls out/*.apk | head -1)
-step "install $APK ($(stat -c%s "$APK") bytes)"
-timeout 420 adb install -r -g -t --no-streaming "$APK" > logs/install.txt 2>&1 || timeout 420 adb install -r -g -t "$APK" >> logs/install.txt 2>&1
-tail -3 logs/install.txt
+INSTALLED=0
+for APK in $(ls out/*x86_64*.apk out/*universal*.apk out/*.apk 2>/dev/null | awk '!seen[$0]++'); do
+  step "install $APK ($(stat -c%s "$APK") bytes)"
+  if timeout 420 adb install -r -g -t --no-streaming "$APK" > "logs/install-$(basename "$APK").txt" 2>&1; then INSTALLED=1; break; fi
+  tail -2 "logs/install-$(basename "$APK").txt"
+done
+if [ "$INSTALLED" != "1" ]; then step "INSTALL FAILED - no APK matched the emulator ABI"; ls -la out; exit 1; fi
 timeout 30 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 timeout 30 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 timeout 30 adb shell pm grant $PKG android.permission.READ_MEDIA_VIDEO >/dev/null 2>&1 || true
@@ -95,7 +98,7 @@ play mkv_h265 "file:///sdcard/Download/bemotest/h265.mkv" "video/x-matroska"
 play avi "file:///sdcard/Download/bemotest/legacy.avi" "video/x-msvideo"
 play mp3 "file:///sdcard/Download/bemotest/audio.mp3" "audio/mpeg"
 play flac "file:///sdcard/Download/bemotest/flac.flac" "audio/flac"
-play hls "http://10.0.2.2:8000/hls.m3u8" "application/x-mpegURL"
+play hls "http://10.0.2.2:8000/hls.m3u8" "video/mp4"
 
 step "subtitles"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
