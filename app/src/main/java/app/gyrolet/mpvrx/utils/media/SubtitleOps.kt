@@ -323,19 +323,19 @@ object SubtitleOps : KoinComponent {
           if (subtitle.name.substringAfterLast('.', "").lowercase() in setOf("ass", "ssa")) {
             val converted = withContext(Dispatchers.IO) { AssToSrtConverter.convertToCache(File(subtitle.path), appContext.cacheDir) }
             if (converted != null) {
-              val convertedAdded =
-                expectedGeneration?.let { generation ->
-                  PlaybackSession.addSubtitleTrack(
-                    converted.absolutePath,
-                    flag,
-                    subtitle.name,
-                    expectedGeneration = generation,
-                  )
-                } ?: PlaybackSession.addSubtitleTrack(converted.absolutePath, flag, subtitle.name)
-              if (convertedAdded) {
-                Log.d(TAG, "Loaded converted ASS sidecar: ${subtitle.name} (flag=$flag)")
-                return@forEachIndexed
-              }
+              // Select it explicitly: the converted file is plain text, and mpv's "auto" flag leaves
+              // an added subtitle unselected when the player already has a subtitle track slot.
+              val convertedFlag = if (index == 0) "select" else "auto"
+              expectedGeneration?.let { generation ->
+                PlaybackSession.addSubtitleTrack(
+                  converted.absolutePath,
+                  convertedFlag,
+                  subtitle.name,
+                  expectedGeneration = generation,
+                )
+              } ?: PlaybackSession.addSubtitleTrack(converted.absolutePath, convertedFlag, subtitle.name)
+              Log.d(TAG, "Loaded converted ASS sidecar: ${subtitle.name} (flag=$convertedFlag)")
+              return@forEachIndexed
             }
           }
           val added =
