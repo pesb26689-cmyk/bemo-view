@@ -212,7 +212,8 @@ object SubtitleOps : KoinComponent {
             registeredProxyUrl = proxyUrl
 
             // Keep tracks available while respecting the user's current subtitle-off state.
-            val flag = if (index == 0 && selectFirst) "select" else "auto"
+            val noSubtitleSelected = (PlaybackSession.getPropertyInt("sid") ?: 0) <= 0
+            val flag = if (index == 0 && (selectFirst || noSubtitleSelected)) "select" else "auto"
             val added =
               expectedGeneration?.let { generation ->
                 PlaybackSession.commandForGeneration(generation, "sub-add", proxyUrl, flag, displayName)
@@ -311,8 +312,11 @@ object SubtitleOps : KoinComponent {
           if (!isGenerationCurrent(expectedGeneration)) return@forEachIndexed
           if (subtitle.path in loadedPaths) return@forEachIndexed
           // MPV command format: sub-add <url> [<flags> [<title>]]
-          // Keep tracks available while respecting the user's current subtitle-off state.
-          val flag = if (index == 0 && selectFirst) "select" else "auto"
+          // Keep tracks available while respecting the user's current subtitle-off state, but when
+          // nothing is selected yet the first matching sidecar is shown: mpv's "auto" flag does not
+          // select a sidecar for every codec (ASS sidecars stay invisible with it).
+          val noSubtitleSelected = (PlaybackSession.getPropertyInt("sid") ?: 0) <= 0
+          val flag = if (index == 0 && (selectFirst || noSubtitleSelected)) "select" else "auto"
           val added =
             expectedGeneration?.let { generation ->
               PlaybackSession.addSubtitleTrack(
