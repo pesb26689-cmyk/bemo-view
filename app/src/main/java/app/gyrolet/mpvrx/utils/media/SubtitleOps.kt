@@ -311,6 +311,27 @@ object SubtitleOps : KoinComponent {
           currentCoroutineContext().ensureActive()
           if (!isGenerationCurrent(expectedGeneration)) return@forEachIndexed
           if (subtitle.path in loadedPaths) return@forEachIndexed
+          // Sidecar ASS/SSA does not reach the screen on every build, while the same track inside a
+          // container renders. Convert the sidecar to plain text so it is visible; embedded ASS is
+          // left alone and keeps its styling.
+          if (subtitle.name.substringAfterLast('.', "").lowercase() in setOf("ass", "ssa")) {
+            val converted = withContext(Dispatchers.IO) { AssToSrtConverter.convertToCache(File(subtitle.path), appContext.cacheDir) }
+            if (converted != null) {
+              val convertedAdded =
+                expectedGeneration?.let { generation ->
+                  PlaybackSession.addSubtitleTrack(
+                    converted.absolutePath,
+                    flag,
+                    subtitle.name,
+                    expectedGeneration = generation,
+                  )
+                } ?: PlaybackSession.addSubtitleTrack(converted.absolutePath, flag, subtitle.name)
+              if (convertedAdded) {
+                Log.d(TAG, "Loaded converted ASS sidecar: ${subtitle.name} (flag=$flag)")
+                return@forEachIndexed
+              }
+            }
+          }
           // MPV command format: sub-add <url> [<flags> [<title>]]
           // Keep tracks available while respecting the user's current subtitle-off state, but when
           // nothing is selected yet the first matching sidecar is shown: mpv's "auto" flag does not
