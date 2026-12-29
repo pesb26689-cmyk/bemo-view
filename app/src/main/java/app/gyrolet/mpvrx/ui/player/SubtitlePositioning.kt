@@ -89,11 +89,11 @@ fun isSecondarySubtitleActive(): Boolean = getTrackSelectionId("secondary-sid") 
 /** Cache-only variant for touch paths (#1134): never calls native. */
 fun isSecondarySubtitleActiveCached(): Boolean = getCachedTrackSelectionId("secondary-sid") > 0
 
-fun subtitleAssOverrideValue(forceAssOverride: Boolean): String = if (forceAssOverride) "force" else "scale"
+fun subtitleAssOverrideValue(forceAssOverride: Boolean): String = if (forceAssOverride) "strip" else "scale"
 
 fun applySubtitleOverrides(forceAssOverride: Boolean) {
   val primaryOverride = subtitleAssOverrideValue(forceAssOverride)
-  val secondaryOverride = if (forceAssOverride || isSecondarySubtitleActive()) "force" else "scale"
+  val secondaryOverride = if (forceAssOverride || isSecondarySubtitleActive()) "strip" else "scale"
   PlaybackSession.setPropertyString("sub-ass-override", primaryOverride)
   PlaybackSession.setPropertyString("secondary-sub-ass-override", secondaryOverride)
 }

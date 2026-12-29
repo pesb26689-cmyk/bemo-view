@@ -1052,7 +1052,7 @@ class MPVView(
     // Both primary and secondary use the same font; blank/default choices use mpv's sans-serif.
     val preferredFont = resolveSubtitleFontFamily(subtitlesPreferences)
     val overrideAssSubs = subtitlesPreferences.overrideAssSubs.get()
-    val subAssOverride = if (overrideAssSubs) "force" else "scale"
+    val subAssOverride = if (overrideAssSubs) "strip" else "scale"
 
     // Note: there is no secondary-sub-speed in official mpv — sub-speed covers text subs.
     val subDelay = (subtitlesPreferences.defaultSubDelay.get() / 1000.0).toString()
