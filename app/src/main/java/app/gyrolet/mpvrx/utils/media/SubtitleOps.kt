@@ -311,6 +311,12 @@ object SubtitleOps : KoinComponent {
           currentCoroutineContext().ensureActive()
           if (!isGenerationCurrent(expectedGeneration)) return@forEachIndexed
           if (subtitle.path in loadedPaths) return@forEachIndexed
+          // MPV command format: sub-add <url> [<flags> [<title>]]
+          // Keep tracks available while respecting the user's current subtitle-off state, but when
+          // nothing is selected yet the first matching sidecar is shown: mpv's "auto" flag does not
+          // select a sidecar for every codec (ASS sidecars stay invisible with it).
+          val noSubtitleSelected = (PlaybackSession.getPropertyInt("sid") ?: 0) <= 0
+          val flag = if (index == 0 && (selectFirst || noSubtitleSelected)) "select" else "auto"
           // Sidecar ASS/SSA does not reach the screen on every build, while the same track inside a
           // container renders. Convert the sidecar to plain text so it is visible; embedded ASS is
           // left alone and keeps its styling.
@@ -332,12 +338,6 @@ object SubtitleOps : KoinComponent {
               }
             }
           }
-          // MPV command format: sub-add <url> [<flags> [<title>]]
-          // Keep tracks available while respecting the user's current subtitle-off state, but when
-          // nothing is selected yet the first matching sidecar is shown: mpv's "auto" flag does not
-          // select a sidecar for every codec (ASS sidecars stay invisible with it).
-          val noSubtitleSelected = (PlaybackSession.getPropertyInt("sid") ?: 0) <= 0
-          val flag = if (index == 0 && (selectFirst || noSubtitleSelected)) "select" else "auto"
           val added =
             expectedGeneration?.let { generation ->
               PlaybackSession.addSubtitleTrack(
