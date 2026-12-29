@@ -1062,9 +1062,10 @@ class MPVView(
 
     return buildList {
       add("slang" to preferredSubtitleLanguages)
-      // Let mpv load sidecar subtitles itself (exact name match). Its own loader handles ASS/SSA
-      // properly; the app-side discovery below skips files mpv already loaded.
-      add("sub-auto" to "exact")
+      // Sidecars are discovered and loaded by the app itself. mpv's own loader would add them
+      // first, which hides ASS sidecars: the app then treats them as already loaded and never
+      // converts them to text.
+      add("sub-auto" to "no")
       add("sub-file-paths" to "")
       add("subs-fallback" to "no")
 
