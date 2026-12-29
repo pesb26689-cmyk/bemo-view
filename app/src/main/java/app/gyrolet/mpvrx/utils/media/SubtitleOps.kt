@@ -320,21 +320,32 @@ object SubtitleOps : KoinComponent {
           // Sidecar ASS/SSA does not reach the screen on every build, while the same track inside a
           // container renders. Convert the sidecar to plain text so it is visible; embedded ASS is
           // left alone and keeps its styling.
+          // ASS/SSA sidecars never reach the screen when mpv is handed the document path, while the
+          // same track inside a container renders fine. Copy the file into the app cache and hand
+          // mpv that path with an explicit select: same libass path as an embedded track, no
+          // conversion and no auto flag.
           if (subtitle.name.substringAfterLast('.', "").lowercase() in setOf("ass", "ssa")) {
-            val converted = withContext(Dispatchers.IO) { AssToSrtConverter.convertToCache(File(subtitle.path), appContext.cacheDir) }
-            if (converted != null) {
-              // Select it explicitly: the converted file is plain text, and mpv's "auto" flag leaves
-              // an added subtitle unselected when the player already has a subtitle track slot.
-              val convertedFlag = if (index == 0) "select" else "auto"
+            val cached =
+              withContext(Dispatchers.IO) {
+                runCatching {
+                    val source = File(subtitle.path)
+                    if (!source.isFile) return@runCatching null
+                    val target = File(appContext.cacheDir, "sidecar_" + source.name)
+                    source.copyTo(target, overwrite = true)
+                    target
+                  }
+                  .getOrNull()
+              }
+            if (cached != null) {
               expectedGeneration?.let { generation ->
                 PlaybackSession.addSubtitleTrack(
-                  converted.absolutePath,
-                  convertedFlag,
+                  cached.absolutePath,
+                  "select",
                   subtitle.name,
                   expectedGeneration = generation,
                 )
-              } ?: PlaybackSession.addSubtitleTrack(converted.absolutePath, convertedFlag, subtitle.name)
-              Log.d(TAG, "Loaded converted ASS sidecar: ${subtitle.name} (flag=$convertedFlag)")
+              } ?: PlaybackSession.addSubtitleTrack(cached.absolutePath, "select", subtitle.name)
+              Log.d(TAG, "Loaded ASS sidecar from the app cache: ${subtitle.name}")
               return@forEachIndexed
             }
           }
