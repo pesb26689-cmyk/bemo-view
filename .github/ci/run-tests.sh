@@ -28,6 +28,7 @@ ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi 
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 90 -c:v mpeg4 -c:a libmp3lame media/clip_legacy.avi
 printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/clip1.srt
 printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:01:50.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/primary.ass
+ffmpeg -y -loglevel error -i media/primary.mkv -i media/primary.ass -map 0 -map 1 -c copy -metadata:s:s:0 language=eng media/primary_embedded.mkv
 ls -la media
 
 step "wait for device"
@@ -106,6 +107,14 @@ sleep 5
 shot 08-rotated-landscape
 timeout 30 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 sleep 3
+
+step "ASS subtitles embedded in the container"
+timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
+sleep 3
+timeout 60 adb shell $PLAY -d "file:///sdcard/Movies/bemoview/primary_embedded.mkv" -t "video/x-matroska" > logs/start-ass-embedded.txt 2>&1 || true
+sleep 12
+shot 17-ass-embedded
+timeout 60 adb logcat -d > logs/logcat-ass-embedded.txt 2>/dev/null || true
 
 step "secondary video (h264 mp4)"
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
