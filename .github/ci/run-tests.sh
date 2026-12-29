@@ -36,6 +36,7 @@ timeout 300 adb wait-for-device || echo "wait-for-device timed out"
 timeout 180 adb shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || echo "boot not confirmed"
 timeout 60 adb shell settings put global stay_on_while_plugged_in 3 >/dev/null 2>&1 || true
 timeout 60 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+timeout 60 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 timeout 60 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 
 INSTALLED=0
