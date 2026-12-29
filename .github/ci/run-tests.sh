@@ -16,7 +16,7 @@ anr_check() {
 }
 tap_xy() { timeout 30 adb shell input tap "$1" "$2" >/dev/null 2>&1 || true; }
 swipe() { timeout 30 adb shell input swipe "$1" "$2" "$3" "$4" "${5:-300}" >/dev/null 2>&1 || true; }
-tap_label() { # $1 = exact text or content-desc to look for, $2 = dump name
+tap_label() { # $1 = text or content-desc to look for, $2 = dump name
   timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   timeout 30 adb pull /sdcard/ui.xml "logs/ui-$2.xml" >/dev/null 2>&1 || true
   local xy
@@ -28,15 +28,22 @@ try:
 except Exception:
     print('')
     raise SystemExit
+best = None
 for node in re.findall(r'<node [^>]*>', xml):
     values = [m.group(1) for m in re.finditer(r'(?:text|content-desc)="([^"]*)"', node)]
-    if any(label in v for v in values):
-        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-        if b:
-            x1, y1, x2, y2 = map(int, b.groups())
-            print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
-            raise SystemExit
-print('')
+    hit = [v for v in values if v.strip() == label]
+    loose = [v for v in values if label in v]
+    if not hit and not loose:
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    clickable = 'clickable="true"' in node
+    score = (2 if hit else 0) + (1 if clickable else 0)
+    x1, y1, x2, y2 = map(int, b.groups())
+    if x2 > x1 and y2 > y1 and (best is None or score > best[0]):
+        best = (score, f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+print(best[1] if best else '')
 PYEOF
 )
   if [ -n "$xy" ]; then echo "tap '$1' at $xy"; tap_xy $xy; else echo "label '$1' not found"; fi
@@ -209,40 +216,55 @@ tap_xy 1290 250
 sleep 5
 shot 16-settings
 
-step "identity: settings (Arabic RTL)"
-timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 8
-tap_xy 1290 250
-sleep 5
-shot 19-settings-list
-swipe 540 1500 540 500 400
-sleep 2
-swipe 540 1500 540 500 400
+step "identity: fresh portrait launch"
+timeout 30 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+timeout 30 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 sleep 3
-shot 20-settings-bottom
-anr_check settings-bottom && true
+timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 12
+tap_label "تخطي" skip-onboarding
+sleep 5
+shot 19-home-portrait
+front
+
+step "identity: settings list"
+tap_label "الإعدادات" settings-open
+sleep 6
+shot 20-settings-list
+anr_check settings-list && true
+swipe 540 1500 540 600 400
+sleep 2
+swipe 540 1500 540 600 400
+sleep 3
+shot 21-settings-bottom
 
 step "identity: about screen"
 tap_label "حول" about
 sleep 6
-shot 21-about
+shot 22-about
 anr_check about && true
 timeout 60 adb logcat -d > logs/logcat-about.txt 2>/dev/null || true
-
-step "identity: appearance and theme"
+swipe 540 1400 540 700 400
+sleep 3
+shot 23-about-scrolled
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
+
+step "identity: appearance and theme"
+swipe 540 600 540 1500 400
+sleep 2
 tap_label "المظهر" appearance
 sleep 6
-shot 22-appearance
+shot 24-appearance
 anr_check appearance && true
 
 step "identity: back to the library"
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 2
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-shot 23-library-again
+sleep 4
+shot 25-library
 
 step "done"
 pkill -f "http.server" >/dev/null 2>&1 || true
