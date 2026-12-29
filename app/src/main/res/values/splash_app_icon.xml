@@ -3,7 +3,7 @@
     <!-- One system splash per launcher icon pair: the icon's background behind its logo. Android 13+ applies the
          one for the chosen icon through LauncherIconManager; older versions keep Theme.mpvrx.Splash. -->
     <style name="Theme.mpvrx.Splash.BlackSolid">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_solid_purple_animated</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_solid_purple_foreground</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
     </style>
     <style name="Theme.mpvrx.Splash.BlackGradient">

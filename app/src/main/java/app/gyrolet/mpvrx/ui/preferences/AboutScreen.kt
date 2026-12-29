@@ -97,8 +97,6 @@ object AboutScreen : ScrollableSettingsScreen {
           ?.substringBefore('-') ?: BuildConfig.VERSION_NAME
       }
     val buildType = BuildConfig.BUILD_TYPE
-    val githubRepoUrl = stringResource(R.string.github_repo_url)
-    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
     val settingsScrollState = rememberScrollState()
 
     // Conditionally initialize update feature based on build config
@@ -211,7 +209,7 @@ object AboutScreen : ScrollableSettingsScreen {
                     Text(
                       text =
                         androidx.compose.ui.res
-                          .stringResource(app.gyrolet.mpvrx.R.string.ui_by_ritesh_pandit),
+                          .stringResource(app.gyrolet.mpvrx.R.string.ui_developed_by),
                       modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                       style = MaterialTheme.typography.titleSmall,
                       fontWeight = FontWeight.SemiBold,
@@ -223,102 +221,27 @@ object AboutScreen : ScrollableSettingsScreen {
 
               Spacer(modifier = Modifier.height(20.dp))
 
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                  Arrangement.spacedBy(
-                    app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens.spacing,
-                  ),
-              ) {
-                val btnContainer = cs.primary
-                val btnContent = cs.onPrimary
-                Button(
-                  onClick = { backstack.navigateTo(LibrariesScreen) },
-                  modifier =
-                    Modifier
-                      .weight(1f)
-                      .height(56.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                  shape = RoundedCornerShape(topStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = btnContainer,
-                      contentColor = btnContent,
-                    ),
-                ) {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_library_cube),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text = stringResource(id = R.string.pref_about_oss_libraries),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-
-                Button(
-                  onClick = {
-                    context.startActivity(
-                      Intent(
-                        Intent.ACTION_VIEW,
-                        githubRepoUrl.toUri(),
-                      ),
-                    )
-                  },
-                  modifier =
-                    Modifier
-                      .weight(1f)
-                      .height(56.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                  shape = RoundedCornerShape(topStart = 6.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = btnContainer,
-                      contentColor = btnContent,
-                    ),
-                ) {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_github),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_github),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-              }
-
-              Spacer(modifier = Modifier.height(app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens.spacing))
-
               Button(
-                onClick = {
-                  context.startActivity(Intent(Intent.ACTION_VIEW, privacyPolicyUrl.toUri()))
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 24.dp, bottomStart = 24.dp),
+                onClick = { backstack.navigateTo(LibrariesScreen) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
               ) {
-                Icon(Icons.RoundedFilled.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                  painter = painterResource(id = R.drawable.ic_library_cube),
+                  contentDescription = null,
+                  modifier = Modifier.size(20.dp),
+                )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = stringResource(R.string.ui_privacy_policy),
+                  text = stringResource(id = R.string.pref_about_oss_libraries),
                   style = MaterialTheme.typography.titleMedium,
                   fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
-
               Spacer(modifier = Modifier.height(20.dp))
 
               Column(
@@ -358,134 +281,6 @@ object AboutScreen : ScrollableSettingsScreen {
                   modifier = Modifier.padding(bottom = 8.dp),
                   style = MaterialTheme.typography.bodySmall,
                   color = cs.onPrimaryContainer.copy(alpha = 0.85f),
-                )
-              }
-            }
-          }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Support / Donation Section
-        if (!BuildConfig.IS_PLAY_STORE_BUILD) {
-          PreferenceSectionHeader(
-            position = PreferenceSectionPosition.First,
-            title = stringResource(R.string.pref_section_support),
-          )
-        }
-        if (!BuildConfig.IS_PLAY_STORE_BUILD) {
-          PreferenceCard {
-            Column(modifier = Modifier.padding(16.dp)) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.MonetizationOn,
-                  contentDescription = null,
-                  modifier = Modifier.size(24.dp),
-                  tint = cs.error,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                  text =
-                    androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_buy_me_a_coffee),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = cs.onSurface,
-                )
-              }
-              Spacer(Modifier.height(10.dp))
-              Text(
-                text =
-                  androidx.compose.ui.res.stringResource(
-                    app.gyrolet.mpvrx.R.string.ui_if_you_enjoy_mpvrx_consider_supporting_its_development_every_bit,
-                  ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-              )
-            }
-            Surface(
-              shape = RoundedCornerShape(12.dp),
-              color = cs.primaryContainer.copy(alpha = 0.4f),
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                      SafeClipboard.copyPlainText(
-                        context = context,
-                        label = "mpvrx_upi_id",
-                        text = "panditritesh2001@okhdfcbank",
-                      )
-                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_upi_id),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.outline,
-                  )
-                  Spacer(Modifier.height(2.dp))
-                  Text(
-                    text =
-                      androidx.compose.ui.res.stringResource(
-                        app.gyrolet.mpvrx.R.string.ui_panditritesh2001_okhdfcbank,
-                      ),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = cs.onSurface,
-                  )
-                }
-                Icon(
-                  imageVector = Icons.RoundedFilled.ContentCopy,
-                  contentDescription =
-                    androidx.compose.ui.res.stringResource(
-                      app.gyrolet.mpvrx.R.string.ui_copy_upi_id,
-                    ),
-                  modifier = Modifier.size(20.dp),
-                  tint = cs.primary,
-                )
-              }
-            }
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-              Button(
-                onClick = {
-                  try {
-                    val upiIntent =
-                      Intent(
-                        Intent.ACTION_VIEW,
-                        "upi://pay?pa=panditritesh2001@okhdfcbank&pn=Ritesh%20Pandit&cu=INR".toUri(),
-                      )
-                    context.startActivity(upiIntent)
-                  } catch (_: Exception) {
-                    Toast
-                      .makeText(
-                        context,
-                        context.getString(app.gyrolet.mpvrx.R.string.ui_no_upi_app_found),
-                        Toast.LENGTH_SHORT,
-                      ).show()
-                  }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors =
-                  ButtonDefaults.buttonColors(
-                    containerColor = cs.error,
-                    contentColor = cs.onError,
-                  ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-              ) {
-                Icon(Icons.RoundedFilled.MonetizationOn, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_send_love),
-                  fontWeight = FontWeight.SemiBold,
                 )
               }
             }

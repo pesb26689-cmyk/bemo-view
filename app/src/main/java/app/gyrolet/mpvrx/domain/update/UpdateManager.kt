@@ -445,9 +445,9 @@ class UpdateManager(
           .getSharedPreferences("mpvrx_prefs", Context.MODE_PRIVATE)
           .getBoolean(CI_UPDATES_KEY, BuildConfig.CI_STABLE_VERSION.isNotEmpty())
 
-    const val STABLE_RELEASE_URL = "https://api.github.com/repos/Riteshp2001/mpvRx/releases/latest"
-    const val CI_RELEASE_URL = "https://api.github.com/repos/Riteshp2001/mpvRx-updates/releases/latest"
-    const val CI_ASSET_URL = "https://github.com/Riteshp2001/mpvRx-updates/releases/download"
+    const val STABLE_RELEASE_URL = "https://api.github.com/repos/pesb26689-cmyk/bemo-view/releases/latest"
+    const val CI_RELEASE_URL = "https://api.github.com/repos/pesb26689-cmyk/bemo-view/releases/latest"
+    const val CI_ASSET_URL = "https://github.com/pesb26689-cmyk/bemo-view/releases/download"
     const val IGNORED_VERSION_KEY = "ignored_version_stable"
     const val IGNORED_CI_VERSION_KEY = "ignored_version_ci"
     const val LEGACY_IGNORED_VERSION_KEY = "ignored_version"

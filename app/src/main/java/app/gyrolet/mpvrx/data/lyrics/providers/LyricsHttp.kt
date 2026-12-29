@@ -47,7 +47,7 @@ internal val lyricsJson =
     isLenient = true
   }
 
-internal val LYRICS_AGENT = "mpvRx/${BuildConfig.VERSION_NAME} (https://github.com/Riteshp2001/mpvRx)"
+internal val LYRICS_AGENT = "BemoView/${BuildConfig.VERSION_NAME} (https://github.com/pesb26689-cmyk/bemo-view)"
 
 private const val TIMEOUT_SECONDS = 6L
 

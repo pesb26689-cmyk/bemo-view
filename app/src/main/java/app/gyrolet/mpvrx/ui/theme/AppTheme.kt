@@ -298,8 +298,19 @@ enum class AppTheme(
   val backgroundDark: Color,
   val isDynamic: Boolean = false,
 ) {
-  Lavender(
+  BemoView(
     titleRes = R.string.theme_default,
+    primaryLight = Color(0xFF00718F),
+    primaryDark = Color(0xFF3FE0FF),
+    secondaryLight = Color(0xFF5B4BC4),
+    secondaryDark = Color(0xFFB9A6FF),
+    tertiaryLight = Color(0xFF9B2FD0),
+    tertiaryDark = Color(0xFFF07BFF),
+    backgroundLight = Color(0xFFF4FBFF),
+    backgroundDark = Color(0xFF06040E),
+  ),
+  Lavender(
+    titleRes = R.string.theme_lavender,
     primaryLight = Color(0xFF7C5AB8),
     primaryDark = Color(0xFFCFBCFF),
     secondaryLight = Color(0xFF635B70),

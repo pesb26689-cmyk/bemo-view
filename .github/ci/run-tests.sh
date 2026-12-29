@@ -16,6 +16,31 @@ anr_check() {
 }
 tap_xy() { timeout 30 adb shell input tap "$1" "$2" >/dev/null 2>&1 || true; }
 swipe() { timeout 30 adb shell input swipe "$1" "$2" "$3" "$4" "${5:-300}" >/dev/null 2>&1 || true; }
+tap_label() { # $1 = exact text or content-desc to look for, $2 = dump name
+  timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb pull /sdcard/ui.xml "logs/ui-$2.xml" >/dev/null 2>&1 || true
+  local xy
+  xy=$(python3 - "$1" "logs/ui-$2.xml" <<'PYEOF'
+import re, sys
+label, path = sys.argv[1], sys.argv[2]
+try:
+    xml = open(path, encoding='utf-8').read()
+except Exception:
+    print('')
+    raise SystemExit
+for node in re.findall(r'<node [^>]*>', xml):
+    values = [m.group(1) for m in re.finditer(r'(?:text|content-desc)="([^"]*)"', node)]
+    if any(label in v for v in values):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            print(f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+            raise SystemExit
+print('')
+PYEOF
+)
+  if [ -n "$xy" ]; then echo "tap '$1' at $xy"; tap_xy $xy; else echo "label '$1' not found"; fi
+}
 front() { timeout 30 adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'mResumedActivity[^}]*' ; }
 session() { timeout 30 adb shell dumpsys media_session 2>/dev/null | grep -m2 -E 'state=PlaybackState|metadata:' ; }
 
@@ -46,7 +71,7 @@ timeout 60 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 ||
 timeout 60 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 
 INSTALLED=0
-for APK in $(ls out/*signed*.apk out/*universal*.apk out/*x86_64*.apk out/*.apk 2>/dev/null | awk '!seen[$0]++'); do
+for APK in $(ls out/*x86_64*signed*.apk out/*x86_64*.apk out/*signed*.apk out/*universal*.apk out/*.apk 2>/dev/null | awk '!seen[$0]++'); do
   step "install $APK ($(stat -c%s "$APK") bytes)"
   if timeout 420 adb install -r -g -t --no-streaming "$APK" > "logs/install-$(basename "$APK").txt" 2>&1; then INSTALLED=1; break; fi
   tail -2 "logs/install-$(basename "$APK").txt"
@@ -183,6 +208,41 @@ step "settings"
 tap_xy 1290 250
 sleep 5
 shot 16-settings
+
+step "identity: settings (Arabic RTL)"
+timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 8
+tap_xy 1290 250
+sleep 5
+shot 19-settings-list
+swipe 540 1500 540 500 400
+sleep 2
+swipe 540 1500 540 500 400
+sleep 3
+shot 20-settings-bottom
+anr_check settings-bottom && true
+
+step "identity: about screen"
+tap_label "حول" about
+sleep 6
+shot 21-about
+anr_check about && true
+timeout 60 adb logcat -d > logs/logcat-about.txt 2>/dev/null || true
+
+step "identity: appearance and theme"
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+tap_label "المظهر" appearance
+sleep 6
+shot 22-appearance
+anr_check appearance && true
+
+step "identity: back to the library"
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 2
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+shot 23-library-again
 
 step "done"
 pkill -f "http.server" >/dev/null 2>&1 || true

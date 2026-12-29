@@ -20,6 +20,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -68,6 +69,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.os.LocaleListCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -196,6 +198,17 @@ open class MainActivity : AppCompatActivity() {
     // directly into the real UI. Do not draw a second Compose logo/title layer afterwards.
     installSplashScreen()
     super.onCreate(savedInstanceState)
+    // Bemo View ships in Arabic by default; Settings > Advanced still switches to English or back to
+    // the system language, and an explicit choice is never overridden.
+    runCatching {
+      if (AppCompatDelegate.getApplicationLocales().isEmpty()) {
+        val localePrefs = getSharedPreferences("bemo_view_locale", MODE_PRIVATE)
+        if (!localePrefs.getBoolean("default_arabic_applied", false)) {
+          localePrefs.edit().putBoolean("default_arabic_applied", true).apply()
+          AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        }
+      }
+    }
     openUpdateSheet = intent.getBooleanExtra("open_update_sheet", false)
     intent.removeExtra("open_update_sheet")
 

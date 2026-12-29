@@ -286,7 +286,7 @@ internal class GitHubContributorsRepository(
   )
 
   private companion object {
-    const val API_URL = "https://api.github.com/repos/Riteshp2001/mpvRx"
+    const val API_URL = "https://api.github.com/repos/pesb26689-cmyk/bemo-view"
     const val PAGE_SIZE = 100
     const val RECENT_WINDOW_DAYS = 90L
     const val CREDIT_PAGE_LIMIT = 3

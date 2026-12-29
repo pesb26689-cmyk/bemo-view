@@ -60,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -402,6 +403,14 @@ private fun NormalTopBar(
               Modifier
             },
         ) {
+          if (title == stringResource(app.gyrolet.mpvrx.R.string.app_name)) {
+            Icon(
+              painter = painterResource(id = R.drawable.bemo_view_mark),
+              contentDescription = null,
+              tint = Color.Unspecified,
+              modifier = Modifier.padding(end = 8.dp).size(28.dp),
+            )
+          }
           Box(
             modifier =
               Modifier
