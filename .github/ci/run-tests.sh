@@ -27,10 +27,12 @@ ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi 
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 120 -c:v libx265 -tag:v hvc1 -c:a aac media/primary.mkv
 ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 90 -c:v mpeg4 -c:a libmp3lame media/clip_legacy.avi
 printf '1\n00:00:01,000 --> 00:00:29,000\nBEMO VIEW SRT SUBTITLE LINE\n\n2\n00:00:05,000 --> 00:00:10,000\nSecond SRT line\n' > media/clip1.srt
-printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,DejaVu Sans,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:01:50.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/primary.ass
+printf '[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,DejaVu Sans,54,&H0000FFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,3,0,2,10,10,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:01:50.00,Default,,0,0,0,,BEMO VIEW ASS SUBTITLE LINE\n' > media/primary_hand.ass
 FONT=$(fc-match -f "%{file}" "DejaVu Sans" 2>/dev/null || ls /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf 2>/dev/null | head -1)
 echo "font: $FONT"
-ffmpeg -y -loglevel error -i media/primary.mkv -i media/primary.ass -map 0 -map 1 -c copy -metadata:s:s:0 language=eng media/primary_embedded.mkv
+ffmpeg -y -loglevel error -i media/primary.mkv -i media/primary_hand.ass -map 0 -map 1 -c copy -metadata:s:s:0 language=eng media/primary_embedded.mkv
+ffmpeg -y -loglevel error -i media/primary_embedded.mkv -map 0:s:0 media/primary.ass
+echo "--- sidecar ass head:"; head -5 media/primary.ass
 if [ -n "$FONT" ] && [ -f "$FONT" ]; then cp "$FONT" media/subfont.ttf; ffmpeg -y -loglevel error -i media/primary_embedded.mkv -attach media/subfont.ttf -metadata:s:t mimetype=application/x-truetype-font media/primary_embedded_font.mkv; fi
 ls -la media/*.mkv
 ls -la media
