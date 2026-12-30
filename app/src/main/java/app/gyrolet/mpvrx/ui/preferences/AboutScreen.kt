@@ -67,7 +67,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.UpdateManager
-import app.gyrolet.mpvrx.presentation.crash.CrashActivity.Companion.collectDeviceInfo
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
@@ -75,7 +74,6 @@ import app.gyrolet.mpvrx.ui.update.UpdateViewModel
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
-import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
@@ -242,47 +240,6 @@ object AboutScreen : ScrollableSettingsScreen {
                   overflow = TextOverflow.Ellipsis,
                 )
               }
-              Spacer(modifier = Modifier.height(20.dp))
-
-              Column(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                      SafeClipboard.copyPlainText(context, "mpvrx_device_info", collectDeviceInfo())
-                    },
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.padding(bottom = 8.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.Info,
-                    contentDescription =
-                      androidx.compose.ui.res.stringResource(
-                        app.gyrolet.mpvrx.R.string.ui_device_info,
-                      ),
-                    modifier = Modifier.size(20.dp),
-                    tint = cs.onPrimaryContainer,
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_device_info),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.onPrimaryContainer,
-                  )
-                }
-                Text(
-                  text = collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD),
-                  modifier = Modifier.padding(bottom = 8.dp),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.onPrimaryContainer.copy(alpha = 0.85f),
-                )
-              }
             }
           }
         }
@@ -369,124 +326,10 @@ object AboutScreen : ScrollableSettingsScreen {
           Spacer(Modifier.height(8.dp))
         }
 
-        // System Stats Section
-        PreferenceSectionHeader(
-          position = PreferenceSectionPosition.Last,
-          title = stringResource(R.string.pref_section_system),
-        )
-
-        val systemStats = remember { collectSystemStats(context) }
-        PreferenceCard {
-          systemStats.forEachIndexed { index, (label, value) ->
-            SystemStatRow(label = label, value = value)
-            if (index < systemStats.lastIndex) PreferenceDivider()
-          }
-        }
-
         Spacer(Modifier.height(12.dp))
       }
     }
   }
-}
-
-@Composable
-private fun SystemStatRow(
-  label: String,
-  value: String,
-) {
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.bodyMedium,
-      fontWeight = FontWeight.SemiBold,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f).padding(end = 8.dp),
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.bodyMedium,
-      fontWeight = FontWeight.Medium,
-      color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.weight(1.4f),
-    )
-  }
-}
-
-private fun collectSystemStats(context: Context): List<Pair<String, String>> {
-  val pm = context.packageManager
-  val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-
-  // RAM
-  val memInfo = ActivityManager.MemoryInfo()
-  am.getMemoryInfo(memInfo)
-  val totalRamMb = memInfo.totalMem / (1024 * 1024)
-  val ramStr = if (totalRamMb >= 1024) "${"%.1f".format(totalRamMb / 1024f)} GB" else "$totalRamMb MB"
-
-  // GLES version
-  val configInfo = am.deviceConfigurationInfo
-  val glesVersion =
-    if (configInfo.reqGlEsVersion != android.content.pm.ConfigurationInfo.GL_ES_VERSION_UNDEFINED) {
-      configInfo.glEsVersion
-    } else {
-      "Unknown"
-    }
-
-  // Vulkan
-  val vulkanStr =
-    when {
-      pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL, 1) -> {
-        // Try to get Vulkan version from system features
-        val features = pm.systemAvailableFeatures
-        val vulkanVersionFeature =
-          features.firstOrNull {
-            it.name?.startsWith("android.hardware.vulkan.version") == true
-          }
-        if (vulkanVersionFeature != null && Build.VERSION.SDK_INT >= 26) {
-          val ver = vulkanVersionFeature.version
-          val major = (ver shr 22) and 0x3FF
-          val minor = (ver shr 12) and 0x3FF
-          "Vulkan $major.$minor (Level 1)"
-        } else {
-          "Vulkan 1.1+ (Level 1)"
-        }
-      }
-      pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL, 0) -> "Vulkan 1.0 (Level 0)"
-      pm.hasSystemFeature("android.hardware.vulkan.compute") -> "Vulkan (compute)"
-      else -> "Not supported"
-    }
-
-  // CPU ABIs
-  val abis = Build.SUPPORTED_ABIS.take(2).joinToString(", ")
-
-  // CPU cores
-  val cores = Runtime.getRuntime().availableProcessors()
-
-  return listOf(
-    "Manufacturer" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
-    "Device" to "${Build.MODEL} (${Build.DEVICE})",
-    "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-    "CPU ABI" to abis,
-    "CPU Cores" to "$cores cores",
-    "RAM" to ramStr,
-    "OpenGL ES" to glesVersion,
-    "mpv Renderer Build" to
-      if (BuildConfig.MPV_SUPPORTS_VULKAN) {
-        "OpenGL + Vulkan"
-      } else {
-        "OpenGL only (non-Vulkan)"
-      },
-    "Vulkan" to vulkanStr,
-    "GPU Renderer" to (Build.HARDWARE.ifBlank { "Unknown" }),
-    "Board" to Build.BOARD,
-    "Kernel" to System.getProperty("os.version", "Unknown"),
-  )
 }
 
 internal data class OpenSourceLibrary(
