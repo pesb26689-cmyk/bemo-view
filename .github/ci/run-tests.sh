@@ -22,34 +22,72 @@ tap_label() { # $1 = text or content-desc to look for, $2 = dump name
   local xy
   xy=$(python3 - "$1" "logs/ui-$2.xml" <<'PYEOF'
 import re, sys
+import xml.etree.ElementTree as ET
+
 label, path = sys.argv[1], sys.argv[2]
 try:
-    xml = open(path, encoding='utf-8').read()
+    root = ET.parse(path).getroot()
 except Exception:
     print('')
     raise SystemExit
+
+parent = {}
+for p in root.iter():
+    for c in list(p):
+        parent[c] = p
+
+
+def center(node):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
 best = None
-for node in re.findall(r'<node [^>]*>', xml):
-    values = [m.group(1) for m in re.finditer(r'(?:text|content-desc)="([^"]*)"', node)]
-    hit = [v for v in values if v.strip() == label]
-    loose = [v for v in values if label in v]
-    if not hit and not loose:
+for node in root.iter('node'):
+    vals = [node.get('text') or '', node.get('content-desc') or '']
+    exact = any(v.strip() == label for v in vals)
+    loose = any(label in v for v in vals)
+    if not (exact or loose):
         continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if not b:
+    # Tap the row, not the label inside it: walk up to the nearest clickable ancestor.
+    # A settings section header carries the same text as the row below it, so tapping the
+    # text node itself lands on the header and nothing happens.
+    target, hops = node, 0
+    while target is not None and target.get('clickable') != 'true' and hops < 6:
+        target = parent.get(target)
+        hops += 1
+    if target is None or target.get('clickable') != 'true':
+        target = node
+    c = center(target)
+    if c is None:
         continue
-    clickable = 'clickable="true"' in node
-    # A settings row is clickable and merges its title+subtitle into one node, while the
-    # section header above it carries the same title text and is not clickable: weight
-    # clickable far higher so the tap lands on the row, not the header.
-    score = (4 if clickable else 0) + (2 if hit else 0) + (1 if loose else 0)
-    x1, y1, x2, y2 = map(int, b.groups())
-    if x2 > x1 and y2 > y1 and (best is None or score > best[0]):
-        best = (score, f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
+    score = (4 if exact else 0) + (3 if target.get('clickable') == 'true' else 0)
+    if best is None or score > best[0]:
+        best = (score, "%d %d" % c)
+
 print(best[1] if best else '')
 PYEOF
 )
   if [ -n "$xy" ]; then echo "tap '$1' at $xy"; tap_xy $xy; return 0; else echo "label '$1' not found"; return 1; fi
+}
+have_text() { # $1 = pattern, $2 = dump name; true when the dump contains it
+  timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb pull /sdcard/ui.xml "logs/ui-$2.xml" >/dev/null 2>&1 || true
+  grep -q "$1" "logs/ui-$2.xml" 2>/dev/null
+}
+open_settings() { # get to the settings list, retrying once if the gear tap missed
+  tap_any settings-open "الإعدادات" "Settings"
+  sleep 8
+  if have_text 'البحث في\|Search settings' settings-open-check; then return 0; fi
+  echo "settings list not on screen - retrying"
+  tap_any settings-open2 "الإعدادات" "Settings"
+  sleep 8
+  have_text 'البحث في\|Search settings' settings-open-check2
 }
 tap_any() { # $1 = dump name, remaining args = candidate labels (any language); first hit wins
   local name=$1; shift
@@ -255,19 +293,27 @@ front
 
 step "identity: settings, top of the list"
 dismiss_dialogs
-tap_any settings-open "الإعدادات" "Settings"
-sleep 8
-dismiss_dialogs
+open_settings
+sleep 2
 shot 20-settings-top
 anr_check settings-top && true
 
 step "identity: appearance and theme"
 tap_any appearance "المظهر" "Appearance"
 sleep 8
+if have_text 'البحث في\|Search settings' appearance-check; then
+  echo "appearance did not open - retrying"
+  tap_any appearance2 "المظهر" "Appearance"
+  sleep 8
+fi
 shot 21-appearance
 anr_check appearance && true
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 5
+if ! have_text 'البحث في\|Search settings' back-to-settings; then
+  echo "not back on the settings list - reopening"
+  open_settings
+fi
 
 step "identity: settings, bottom of the list"
 for i in 1 2 3 4 5 6; do swipe 540 2000 540 900 300; sleep 1; done
@@ -278,18 +324,17 @@ step "identity: about screen"
 dismiss_dialogs
 tap_any about-entry "حول" "About"
 sleep 8
-timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
-if ! grep -q 'تطوير بلال محمد\|Developed by Belal Mohamed' logs/ui-about-check.xml 2>/dev/null; then
+if ! have_text 'تطوير بلال محمد\|Developed by Belal Mohamed' about-check; then
   echo "about not open yet - retrying on the row subtitle"
-  tap_label "شكر وتقدير، تراخيص" about-retry || tap_label "Thanks and credits" about-retry || true
-  sleep 6
-  timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
+  tap_any about-retry "شكر وتقدير" "Thanks and credits" "التراخيص" "Licenses"
+  sleep 7
+  have_text 'تطوير بلال محمد\|Developed by Belal Mohamed' about-check2 || true
 fi
 shot 23-about
+timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
 echo "about credit ar: $(grep -c 'تطوير بلال محمد' logs/ui-about-check.xml 2>/dev/null || echo 0) en: $(grep -c 'Developed by Belal Mohamed' logs/ui-about-check.xml 2>/dev/null || echo 0)"
-echo "upstream name left on about: $(grep -ci 'ritesh\|mpvrx' logs/ui-about-check.xml 2>/dev/null || echo 0)"
+echo "original developer name on about: $(grep -ci 'ritesh' logs/ui-about-check.xml 2>/dev/null || echo 0)  upstream repo link: $(grep -ci 'github.com/.*mpvrx' logs/ui-about-check.xml 2>/dev/null || echo 0)"
 swipe 540 1900 540 1000 400
 sleep 3
 shot 24-about-scrolled
@@ -301,7 +346,7 @@ shot 25-home-again
 
 step "identity: installed icon and label"
 timeout 60 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
-sleep 7
+sleep 8
 shot 26-app-info
 
 step "identity: launcher icon"
