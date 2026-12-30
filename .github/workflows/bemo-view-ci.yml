@@ -159,8 +159,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          gh release download ci-latest -D out -p '*x86_64*' --clobber
-          gh release download ci-latest -D out -p '*universal*' --clobber
+          # Pin to the newest versioned build release. ci-latest keeps older copies for the
+          # handover link, and a wildcard download picked a stale APK once already.
+          TAG=$(gh release list --limit 50 --json tagName --jq '.[].tagName' \
+            | grep -E '^ci-[0-9]+$' | sort -t- -k2 -n | tail -1)
+          echo "newest build release: $TAG"
+          echo "CI_BASE_CODE=${TAG#ci-}" >> "$GITHUB_ENV"
+          gh release download "$TAG" -D out -p '*x86_64*' --clobber
+          gh release download "$TAG" -D out -p '*universal*' --clobber
           ls -la out
       - name: Enable KVM
         run: |
