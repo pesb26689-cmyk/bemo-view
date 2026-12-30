@@ -148,6 +148,14 @@ if [ "$INSTALLED" != "1" ]; then step "INSTALL FAILED"; ls -la out; exit 1; fi
 REL=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'com.bemoview.app' || true)
 DBG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'com.bemoview.app.debug' || true)
 if [ -n "$REL" ]; then PKG=com.bemoview.app; elif [ -n "$DBG" ]; then PKG=com.bemoview.app.debug; fi
+step "native library directory (downloader engine must exist as a file)"
+timeout 30 adb shell "ls -l /data/app/*/$PKG*/lib/arm64/ 2>/dev/null | head -30" > logs/native-libs.txt 2>&1 || true
+timeout 30 adb shell "ls /data/app/*/$PKG*/lib/arm64/libytdl.so 2>/dev/null" | tr -d '\r' | tee -a logs/native-libs.txt
+if grep -q 'libytdl.so' logs/native-libs.txt; then
+  echo "engine binary present on disk: yes"
+else
+  echo "engine binary present on disk: NO"
+fi
 step "installed package: $PKG"
 timeout 30 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 

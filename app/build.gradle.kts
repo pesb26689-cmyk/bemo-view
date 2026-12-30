@@ -298,10 +298,11 @@ android {
       excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
     }
     jniLibs {
-      // Uncompressed, page-aligned native libraries: the packaging bemo-play ships and the one
-      // that installs on his phone. Legacy (compressed) packaging makes the installer expand
-      // ~100 MB during install and vendor package managers reject that.
-      useLegacyPackaging = false
+      // Legacy packaging, i.e. android:extractNativeLibs=true. The downloader engine execs
+      // libytdl.so out of the app's native library directory; with extractNativeLibs=false Android
+      // maps the libraries straight from the APK and never writes them there, so youtubedl-android
+      // fails with "Cannot run program .../libytdl.so: error=2, No such file or directory".
+      useLegacyPackaging = true
       pickFirsts += "**/libc++_shared.so"
     }
   }
