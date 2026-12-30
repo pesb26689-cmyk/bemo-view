@@ -210,29 +210,6 @@ object AboutScreen : ScrollableSettingsScreen {
                 }
               }
 
-              Spacer(modifier = Modifier.height(20.dp))
-
-              Button(
-                onClick = { backstack.navigateTo(LibrariesScreen) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
-              ) {
-                Icon(
-                  painter = painterResource(id = R.drawable.ic_library_cube),
-                  contentDescription = null,
-                  modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = stringResource(id = R.string.pref_about_oss_libraries),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.SemiBold,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
             }
           }
         }
