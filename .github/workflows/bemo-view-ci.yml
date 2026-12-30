@@ -11,6 +11,11 @@ on:
       - '**/*.md'
       - 'website/**'
   workflow_dispatch:
+    inputs:
+      screenshots_only:
+        description: 'Skip the build: reinstall the APK already published on ci-latest and re-run the emulator screenshots'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +31,7 @@ env:
 jobs:
   build:
     name: Build signed release APK
+    if: ${{ !inputs.screenshots_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -74,6 +80,7 @@ jobs:
   emulator-tests:
     name: Emulator tests and screenshots
     needs: build
+    if: ${{ always() && (inputs.screenshots_only || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

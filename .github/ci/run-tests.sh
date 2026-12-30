@@ -39,7 +39,10 @@ for node in re.findall(r'<node [^>]*>', xml):
     if not b:
         continue
     clickable = 'clickable="true"' in node
-    score = (2 if hit else 0) + (1 if clickable else 0)
+    # A settings row is clickable and merges its title+subtitle into one node, while the
+    # section header above it carries the same title text and is not clickable: weight
+    # clickable far higher so the tap lands on the row, not the header.
+    score = (4 if clickable else 0) + (2 if hit else 0) + (1 if loose else 0)
     x1, y1, x2, y2 = map(int, b.groups())
     if x2 > x1 and y2 > y1 and (best is None or score > best[0]):
         best = (score, f"{(x1 + x2) // 2} {(y1 + y2) // 2}")
@@ -258,48 +261,57 @@ dismiss_dialogs
 shot 20-settings-top
 anr_check settings-top && true
 
+step "identity: appearance and theme"
+tap_any appearance "المظهر" "Appearance"
+sleep 8
+shot 21-appearance
+anr_check appearance && true
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 5
+
 step "identity: settings, bottom of the list"
-for i in 1 2 3 4 5 6; do swipe 540 1500 540 700 300; sleep 1; done
+for i in 1 2 3 4 5 6; do swipe 540 2000 540 900 300; sleep 1; done
 sleep 3
-shot 21-settings-bottom
+shot 22-settings-bottom
 
 step "identity: about screen"
 dismiss_dialogs
 tap_any about-entry "حول" "About"
 sleep 8
-shot 22-about
 timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
+if ! grep -q 'تطوير بلال محمد\|Developed by Belal Mohamed' logs/ui-about-check.xml 2>/dev/null; then
+  echo "about not open yet - retrying on the row subtitle"
+  tap_label "شكر وتقدير، تراخيص" about-retry || tap_label "Thanks and credits" about-retry || true
+  sleep 6
+  timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
+fi
+shot 23-about
 echo "about credit ar: $(grep -c 'تطوير بلال محمد' logs/ui-about-check.xml 2>/dev/null || echo 0) en: $(grep -c 'Developed by Belal Mohamed' logs/ui-about-check.xml 2>/dev/null || echo 0)"
-echo "upstream name left on about: $(grep -ci 'ritesh' logs/ui-about-check.xml 2>/dev/null || echo 0)"
-swipe 540 1400 540 800 400
+echo "upstream name left on about: $(grep -ci 'ritesh\|mpvrx' logs/ui-about-check.xml 2>/dev/null || echo 0)"
+swipe 540 1900 540 1000 400
 sleep 3
-shot 23-about-scrolled
+shot 24-about-scrolled
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
-
-step "identity: appearance and theme"
-for i in 1 2 3 4 5 6; do swipe 540 700 540 1500 300; sleep 1; done
-sleep 2
-dismiss_dialogs
-tap_any appearance "المظهر" "Appearance"
-sleep 8
-shot 24-appearance
-anr_check appearance && true
-timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
 shot 25-home-again
+
+step "identity: installed icon and label"
+timeout 60 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true
+sleep 7
+shot 26-app-info
 
 step "identity: launcher icon"
 timeout 30 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
 sleep 6
 dismiss_dialogs
-shot 26-launcher
-timeout 30 adb shell input swipe 540 1500 540 400 250 >/dev/null 2>&1 || true
+shot 27-launcher
+timeout 30 adb shell input swipe 540 2280 540 600 400 >/dev/null 2>&1 || true
 sleep 5
-shot 27-app-drawer
+shot 28-app-drawer
 
 step "done"
 pkill -f "http.server" >/dev/null 2>&1 || true
