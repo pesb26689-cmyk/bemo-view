@@ -56,6 +56,7 @@ jobs:
             "$APKSIGNER" sign --ks release.jks --ks-pass pass:bemoview --key-pass pass:bemoview \
               --out "out/${base}-signed.apk" "out/${base}-aligned.apk"
           done
+          cp "$(ls out/*arm64-v8a*signed.apk | head -1)" out/bemo-view.apk
           ls -la out
       # Artifact storage on this account is over quota, so the APK travels through a rolling
       # GitHub release instead: no artifact minutes, and a stable download link for handover.
@@ -67,7 +68,7 @@ jobs:
           gh release view ci-latest >/dev/null 2>&1 || \
             gh release create ci-latest --title "Bemo View CI build" \
               --notes "Rolling CI build. The newest signed APK and its emulator screenshots." 
-          gh release upload ci-latest out/*-signed.apk --clobber
+          gh release upload ci-latest out/*-signed.apk out/bemo-view.apk --clobber
           gh release view ci-latest --json assets --jq '.assets[].name'
 
   emulator-tests:
@@ -96,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          gh release download ci-latest -D out -p '*.apk' --clobber
+          gh release download ci-latest -D out -p '*x86_64*' --clobber
           ls -la out
       - name: Enable KVM
         run: |

@@ -88,6 +88,7 @@ REL=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' 
 DBG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'app.gyrolet.mpvrx.debug' || true)
 if [ -n "$REL" ]; then PKG=app.gyrolet.mpvrx; elif [ -n "$DBG" ]; then PKG=app.gyrolet.mpvrx.debug; fi
 step "installed package: $PKG"
+timeout 30 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 
 timeout 60 adb shell mkdir -p /sdcard/Movies/bemoview
 for f in media/*; do timeout 90 adb push "$f" /sdcard/Movies/bemoview/ >/dev/null 2>&1; done
@@ -223,48 +224,60 @@ timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 sleep 12
-tap_label "تخطي" skip-onboarding
-sleep 5
-shot 19-home-portrait
+shot 19-onboarding
 front
 
-step "identity: settings list"
+step "identity: home"
+tap_label "ابدأ" finish-onboarding
+sleep 8
+shot 20-home
+anr_check home && true
+
+step "identity: settings, top of the list"
 tap_label "الإعدادات" settings-open
-sleep 6
-shot 20-settings-list
-anr_check settings-list && true
-swipe 540 1500 540 600 400
-sleep 2
-swipe 540 1500 540 600 400
+sleep 7
+shot 21-settings-top
+anr_check settings-top && true
+
+step "identity: settings, bottom of the list"
+for i in 1 2 3 4 5 6; do swipe 540 1500 540 700 300; sleep 1; done
 sleep 3
-shot 21-settings-bottom
+shot 22-settings-bottom
 
 step "identity: about screen"
-tap_label "حول" about
-sleep 6
-shot 22-about
-anr_check about && true
+tap_label "حول" about-entry
+sleep 8
+shot 23-about
+timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
+echo "about screen credit line present: $(grep -c 'تطوير بلال محمد' logs/ui-about-check.xml 2>/dev/null || echo 0)"
 timeout 60 adb logcat -d > logs/logcat-about.txt 2>/dev/null || true
-swipe 540 1400 540 700 400
+swipe 540 1400 540 800 400
 sleep 3
-shot 23-about-scrolled
-timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 3
-
-step "identity: appearance and theme"
-swipe 540 600 540 1500 400
-sleep 2
-tap_label "المظهر" appearance
-sleep 6
-shot 24-appearance
-anr_check appearance && true
-
-step "identity: back to the library"
-timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 2
+shot 24-about-scrolled
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
-shot 25-library
+
+step "identity: appearance and theme"
+for i in 1 2 3 4 5 6; do swipe 540 700 540 1500 300; sleep 1; done
+sleep 2
+tap_label "المظهر" appearance
+sleep 8
+shot 25-appearance
+anr_check appearance && true
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 4
+shot 26-home-again
+
+step "identity: launcher icon"
+timeout 30 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 5
+shot 27-launcher
+timeout 30 adb shell input swipe 540 1600 540 500 300 >/dev/null 2>&1 || true
+sleep 4
+shot 28-app-drawer
 
 step "done"
 pkill -f "http.server" >/dev/null 2>&1 || true
