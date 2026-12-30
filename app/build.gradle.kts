@@ -75,6 +75,16 @@ require(ciUpdateBaseCode == null || ciStableVersion.matches(Regex("""\d+\.\d+\.\
   "CI builds require the current master version name"
 }
 
+// Signing comes from keystore.properties, written by CI from repository secrets. Same recipe as
+// bemo-play: AGP signs the APK during assembly instead of a post-build apksigner pass.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties =
+  java.util.Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+  }
+val hasReleaseSigning =
+  keystorePropertiesFile.exists() && !keystoreProperties.getProperty("storeFile").isNullOrBlank()
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose.compiler)
@@ -102,6 +112,17 @@ android {
       }
   }
   ndkVersion = "27.3.13750724"
+
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+        storePassword = keystoreProperties.getProperty("storePassword")
+        keyAlias = keystoreProperties.getProperty("keyAlias")
+        keyPassword = keystoreProperties.getProperty("keyPassword")
+      }
+    }
+  }
 
   defaultConfig {
     applicationId = "com.bemoview.app"
@@ -231,6 +252,9 @@ android {
 
   buildTypes {
     named("release") {
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(
@@ -274,7 +298,10 @@ android {
       excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
     }
     jniLibs {
-      useLegacyPackaging = true
+      // Uncompressed, page-aligned native libraries: the packaging bemo-play ships and the one
+      // that installs on his phone. Legacy (compressed) packaging makes the installer expand
+      // ~100 MB during install and vendor package managers reject that.
+      useLegacyPackaging = false
       pickFirsts += "**/libc++_shared.so"
     }
   }
