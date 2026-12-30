@@ -14,13 +14,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.ImageView
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,12 +56,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.BuildConfig
@@ -166,21 +166,14 @@ object AboutScreen : ScrollableSettingsScreen {
           ) {
             Column {
               Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(64.dp)) {
-                  AndroidView(
-                    modifier = Modifier.matchParentSize(),
-                    factory = { ctx ->
-                      ImageView(ctx).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        setImageResource(LauncherIconManager.current(ctx).preview)
-                      }
-                    },
-                    update = { view ->
-                      val selectedPreview = LauncherIconManager.current(view.context).preview
-                      view.setImageResource(selectedPreview)
-                    },
-                  )
-                }
+                Image(
+                  painter = painterResource(id = R.drawable.bemo_view_logo),
+                  contentDescription =
+                    androidx.compose.ui.res
+                      .stringResource(app.gyrolet.mpvrx.R.string.app_name),
+                  modifier = Modifier.size(64.dp),
+                  contentScale = ContentScale.Fit,
+                )
 
                 Spacer(modifier = Modifier.width(16.dp))
 
