@@ -79,8 +79,8 @@ require(ciUpdateBaseCode == null || ciStableVersion.matches(Regex("""\d+\.\d+\.\
 // bemo-play: AGP signs the APK during assembly instead of a post-build apksigner pass.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties =
-  java.util.Properties().apply {
-    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+  Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { input -> load(input) }
   }
 val hasReleaseSigning =
   keystorePropertiesFile.exists() && !keystoreProperties.getProperty("storeFile").isNullOrBlank()
