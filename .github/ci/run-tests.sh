@@ -338,6 +338,48 @@ echo "original developer name on about: $(grep -ci 'ritesh' logs/ui-about-check.
 swipe 540 1900 540 1000 400
 sleep 3
 shot 24-about-scrolled
+
+step "identity: updates section on About"
+swipe 540 900 540 2000 400
+sleep 3
+shot 30-updates-section
+tap_any update-check "البحث عن تحديثات الآن" "Check for updates now"
+sleep 10
+shot 31-update-check-latest
+if have_text 'أحدث إصدار\|latest version' update-latest-check; then
+  echo "already-latest state: yes"
+else
+  echo "already-latest state: no"
+fi
+
+step "identity: update prompt against a newer release"
+if [ -n "${CI_BASE_CODE:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
+  NEW=$((CI_BASE_CODE + 1))
+  SRC=$(ls out/*x86_64*.apk 2>/dev/null | head -1)
+  if [ -n "$SRC" ]; then
+    cp "$SRC" "out/mpvRx-x86_64-ci-$NEW.apk"
+    gh release create "ci-$NEW" "out/mpvRx-x86_64-ci-$NEW.apk" --title "temporary update test" \
+      --notes "Created by the emulator run to exercise the in-app update prompt. Removed automatically." \
+      && echo "temporary release ci-$NEW created"
+    sleep 5
+    tap_any update-check2 "البحث عن تحديثات الآن" "Check for updates now"
+    sleep 12
+    shot 32-update-available
+    if have_text 'يتوفر تحديث\|Update available' update-sheet-check; then
+      echo "update prompt: yes"
+    else
+      echo "update prompt: no"
+    fi
+    tap_any update-download "تنزيل وتثبيت" "Download and install"
+    sleep 15
+    shot 33-update-downloading
+    sleep 25
+    shot 34-update-install-state
+    timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 3
+    gh release delete "ci-$NEW" --yes --cleanup-tag && echo "temporary release removed"
+  fi
+fi
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true

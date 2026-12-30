@@ -34,6 +34,8 @@ jobs:
     if: ${{ !inputs.screenshots_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      base_code: ${{ steps.version.outputs.base_code }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,37 +47,70 @@ jobs:
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
           "$SDKM" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" "cmake;3.22.1" "ndk;27.3.13750724"
-      - name: Build signed release APK (arm64 for handover, x86_64 for the emulator)
+      # The in-app updater refuses a package whose versionCode is not higher, so every build gets a
+      # new one. Single source of truth: the repository's own run counter over a fixed base that
+      # sits above the stable version band (309 * 10000 + 9999).
+      - name: Version code for this build
+        id: version
         run: |
+          echo "base_code=$((3100000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
+          echo "build number ${{ github.run_number }}"
+      # The signing key lives in repository secrets only. Without it an update cannot install over
+      # the previous build, so the keystore is decoded here and never written to the repository.
+      - name: Decode the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Build and sign the release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          CI_BASE_CODE: ${{ steps.version.outputs.base_code }}
+        run: |
+          set -euo pipefail
           chmod +x ./gradlew
           ./gradlew :app:assembleStandardRelease -PtargetAbi=arm64-v8a,x86_64 \
+            -PciUpdateBaseCode="$CI_BASE_CODE" -PciStableVersion=3.5.0 \
             --no-daemon --max-workers=2 --stacktrace
-          keytool -genkeypair -keystore release.jks -storepass bemoview -keypass bemoview \
-            -alias bemoview -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Bemo View, OU=Bemo, O=Bemo, L=Cairo, C=EG"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
           ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort | tail -1)
           mkdir -p out
           for f in $(find app/build/outputs/apk/standard/release -name '*.apk'); do
             base=$(basename "$f" .apk)
             "$ZIPALIGN" -p -f 4 "$f" "out/${base}-aligned.apk"
-            "$APKSIGNER" sign --ks release.jks --ks-pass pass:bemoview --key-pass pass:bemoview \
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD \
+              --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
               --out "out/${base}-signed.apk" "out/${base}-aligned.apk"
           done
-          cp "$(ls out/*arm64-v8a*signed.apk | head -1)" out/bemo-view.apk
+          ARM=$(ls out/*arm64-v8a*signed.apk | head -1)
+          X86=$(ls out/*x86_64*signed.apk | head -1)
+          # Asset names the in-app updater resolves: mpvRx-<abi>-<tag>.apk under tag ci-<base>.
+          cp "$ARM" "out/mpvRx-arm64-v8a-ci-$CI_BASE_CODE.apk"
+          cp "$X86" "out/mpvRx-x86_64-ci-$CI_BASE_CODE.apk"
+          cp "$ARM" out/bemo-view.apk
           ls -la out
-      # Artifact storage on this account is over quota, so the APK travels through a rolling
-      # GitHub release instead: no artifact minutes, and a stable download link for handover.
-      - name: Publish the signed APK to the rolling ci-latest release
+      # Artifact storage on this account is over quota, so the APKs travel through releases: no
+      # artifact minutes, a stable handover link, and the versioned tag the updater reads.
+      - name: Publish the signed APKs
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_BASE_CODE: ${{ steps.version.outputs.base_code }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          gh release create "ci-$CI_BASE_CODE" \
+            "out/mpvRx-arm64-v8a-ci-$CI_BASE_CODE.apk" \
+            "out/mpvRx-x86_64-ci-$CI_BASE_CODE.apk" \
+            --title "3.5.0 ($RUN_NUMBER)" \
+            --notes "Bemo View 3.5.0, build $RUN_NUMBER."
           gh release view ci-latest >/dev/null 2>&1 || \
             gh release create ci-latest --title "Bemo View CI build" \
-              --notes "Rolling CI build. The newest signed APK and its emulator screenshots." 
+              --notes "Rolling CI build. The newest signed APK and its emulator screenshots."
           gh release upload ci-latest out/*-signed.apk out/bemo-view.apk --clobber
-          gh release view ci-latest --json assets --jq '.assets[].name'
+          gh release view "ci-$CI_BASE_CODE" --json assets --jq '.assets[].name'
 
   emulator-tests:
     name: Emulator tests and screenshots
@@ -83,6 +118,8 @@ jobs:
     if: ${{ always() && (inputs.screenshots_only || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      CI_BASE_CODE: ${{ needs.build.outputs.base_code }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -112,6 +149,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run emulator tests
+        env:
+          GH_TOKEN: ${{ github.token }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -121,6 +160,18 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash .github/ci/run-tests.sh
+      # The update prompt can only be exercised against a newer release; the test creates one and
+      # this always runs so a failure never leaves a fake "latest" build behind.
+      - name: Remove any temporary update-test release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          for tag in $(gh release list --limit 30 --json tagName,name \
+              --jq '.[] | select(.name == "temporary update test") | .tagName'); do
+            gh release delete "$tag" --yes --cleanup-tag && echo "removed $tag"
+          done
       - name: Publish screenshots and logs to the ci-latest release
         if: always()
         env:
