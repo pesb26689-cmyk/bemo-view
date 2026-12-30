@@ -4,7 +4,7 @@
 # for every step: first frame, controls, seek, subtitles (srt + ass), playlist next,
 # gestures, rotation. Does not modify the app.
 set -u
-PKG=app.gyrolet.mpvrx.debug
+PKG=com.bemoview.app.debug
 mkdir -p shots logs media
 step() { echo "=== $(date -u +%H:%M:%S) $*"; }
 shot() { timeout 90 adb exec-out screencap -p > "shots/$1.png" 2>/dev/null; echo "shot $1 ($(stat -c%s "shots/$1.png" 2>/dev/null) bytes)"; }
@@ -145,9 +145,9 @@ for APK in $(ls out/*x86_64*signed*.apk out/*x86_64*.apk out/*signed*.apk out/*u
   tail -2 "logs/install-$(basename "$APK").txt"
 done
 if [ "$INSTALLED" != "1" ]; then step "INSTALL FAILED"; ls -la out; exit 1; fi
-REL=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'app.gyrolet.mpvrx' || true)
-DBG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'app.gyrolet.mpvrx.debug' || true)
-if [ -n "$REL" ]; then PKG=app.gyrolet.mpvrx; elif [ -n "$DBG" ]; then PKG=app.gyrolet.mpvrx.debug; fi
+REL=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'com.bemoview.app' || true)
+DBG=$(adb shell pm list packages 2>/dev/null | tr -d '\r' | sed 's/^package://' | grep -x 'com.bemoview.app.debug' || true)
+if [ -n "$REL" ]; then PKG=com.bemoview.app; elif [ -n "$DBG" ]; then PKG=com.bemoview.app.debug; fi
 step "installed package: $PKG"
 timeout 30 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 

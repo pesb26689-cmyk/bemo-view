@@ -83,7 +83,16 @@ jobs:
             "$ZIPALIGN" -p -f 4 "$f" "out/${base}-aligned.apk"
             "$APKSIGNER" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD \
               --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+              --min-sdk-version 26 \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
               --out "out/${base}-signed.apk" "out/${base}-aligned.apk"
+          done
+          # Nothing ships unless it verifies: a package a phone cannot parse is worse than no build.
+          for f in out/*-signed.apk; do
+            "$APKSIGNER" verify --min-sdk-version 26 --print-certs "$f" > "out/$(basename "$f").verify.txt" 2>&1 || {
+              echo "SIGNATURE VERIFY FAILED: $f"; cat "out/$(basename "$f").verify.txt"; exit 1; }
+            "$ZIPALIGN" -c -v 4 "$f" > /dev/null || { echo "ZIPALIGN CHECK FAILED: $f"; exit 1; }
+            echo "verified $(basename "$f"): $(grep -c 'Verified using' "out/$(basename "$f").verify.txt") schemes, $(head -2 "out/$(basename "$f").verify.txt" | tr '\n' ' ')"
           done
           ARM=$(ls out/*arm64-v8a*signed.apk | head -1)
           X86=$(ls out/*x86_64*signed.apk | head -1)

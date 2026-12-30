@@ -104,7 +104,7 @@ android {
   ndkVersion = "27.3.13750724"
 
   defaultConfig {
-    applicationId = "app.gyrolet.mpvrx"
+    applicationId = "com.bemoview.app"
     minSdk = 26
     targetSdk = 36
     // Stable occupies the top of its version band.
@@ -148,7 +148,7 @@ android {
     create("playstore") {
       dimension = "distribution"
       // Google Play listing package; sideload builds keep app.gyrolet.mpvrx.
-      applicationId = "com.gyrolet.mpvrx"
+      applicationId = "com.bemoview.app"
       buildConfigField("boolean", "IS_PLAY_STORE_BUILD", "true")
       buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "false")
       buildConfigField("String", "UPDATE_APK_VARIANT", "\"standard\"")

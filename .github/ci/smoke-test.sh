@@ -20,9 +20,9 @@ if ! timeout 420 adb install -r -g --no-streaming "$APK" > "logs/install-smoke.t
   cat logs/install-smoke.txt
   exit 1
 fi
-echo "installed: $(adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -x 'package:app.gyrolet.mpvrx' || echo missing)"
+echo "installed: $(adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -x 'package:com.bemoview.app' || echo missing)"
 
-PKG=app.gyrolet.mpvrx
+PKG=com.bemoview.app
 step "launch"
 timeout 60 adb logcat -c >/dev/null 2>&1 || true
 timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > logs/start-smoke.txt 2>&1 || true
