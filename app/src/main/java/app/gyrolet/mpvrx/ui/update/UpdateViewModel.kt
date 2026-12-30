@@ -62,7 +62,7 @@ class UpdateViewModel(
   private val prefs = application.getSharedPreferences("mpvrx_prefs", Context.MODE_PRIVATE)
   private val _isAutoUpdateEnabled =
     MutableStateFlow(
-      BuildConfig.ENABLE_UPDATE_FEATURE && prefs.getBoolean("auto_update", false),
+      BuildConfig.ENABLE_UPDATE_FEATURE && prefs.getBoolean("auto_update", true),
     )
   val isAutoUpdateEnabled = _isAutoUpdateEnabled.asStateFlow()
   private val _usesCiUpdates = MutableStateFlow<Boolean>(UpdateManager.usesCiUpdates(application))
@@ -86,7 +86,8 @@ class UpdateViewModel(
     if (BuildConfig.ENABLE_UPDATE_FEATURE && _isAutoUpdateEnabled.value) {
       viewModelScope.launch {
         delay(UPDATE_CHECK_STARTUP_DELAY_MS)
-        if (_isAutoUpdateEnabled.value && !_usesCiUpdates.value) checkForUpdate()
+        // Check on launch on this project's own channel too, not only on the stable channel.
+        if (_isAutoUpdateEnabled.value) checkForUpdate()
       }
     }
   }
