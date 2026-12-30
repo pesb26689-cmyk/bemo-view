@@ -204,8 +204,11 @@ open class MainActivity : AppCompatActivity() {
       if (AppCompatDelegate.getApplicationLocales().isEmpty()) {
         val localePrefs = getSharedPreferences("bemo_view_locale", MODE_PRIVATE)
         if (!localePrefs.getBoolean("default_arabic_applied", false)) {
-          localePrefs.edit().putBoolean("default_arabic_applied", true).apply()
           AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+          // Only remember the default once it actually took: a slow or failed apply retries next launch.
+          if (!AppCompatDelegate.getApplicationLocales().isEmpty()) {
+            localePrefs.edit().putBoolean("default_arabic_applied", true).apply()
+          }
         }
       }
     }

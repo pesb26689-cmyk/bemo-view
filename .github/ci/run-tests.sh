@@ -46,7 +46,27 @@ for node in re.findall(r'<node [^>]*>', xml):
 print(best[1] if best else '')
 PYEOF
 )
-  if [ -n "$xy" ]; then echo "tap '$1' at $xy"; tap_xy $xy; else echo "label '$1' not found"; fi
+  if [ -n "$xy" ]; then echo "tap '$1' at $xy"; tap_xy $xy; return 0; else echo "label '$1' not found"; return 1; fi
+}
+tap_any() { # $1 = dump name, remaining args = candidate labels (any language); first hit wins
+  local name=$1; shift
+  local l
+  for l in "$@"; do
+    if tap_label "$l" "$name"; then return 0; fi
+  done
+  echo "none of the labels found for $name"
+  return 1
+}
+dismiss_dialogs() { # clear a system ANR/crash dialog that would swallow the next tap
+  timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb pull /sdcard/ui.xml logs/ui-dialog-check.xml >/dev/null 2>&1 || true
+  if grep -qi 'responding' logs/ui-dialog-check.xml 2>/dev/null; then
+    echo "system dialog on screen - dismissing"
+    tap_label "Wait" dialog-wait || tap_label "انتظار" dialog-wait || true
+    sleep 2
+    timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    sleep 2
+  fi
 }
 front() { timeout 30 adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'mResumedActivity[^}]*' ; }
 session() { timeout 30 adb shell dumpsys media_session 2>/dev/null | grep -m2 -E 'state=PlaybackState|metadata:' ; }
@@ -218,66 +238,68 @@ sleep 5
 shot 16-settings
 
 step "identity: fresh portrait launch"
+timeout 30 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 timeout 30 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 timeout 30 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+dismiss_dialogs
 timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
 sleep 3
 timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-sleep 12
-shot 19-onboarding
+sleep 15
+dismiss_dialogs
+shot 19-home
 front
 
-step "identity: home"
-tap_label "ابدأ" finish-onboarding
-sleep 8
-shot 20-home
-anr_check home && true
-
 step "identity: settings, top of the list"
-tap_label "الإعدادات" settings-open
-sleep 7
-shot 21-settings-top
+dismiss_dialogs
+tap_any settings-open "الإعدادات" "Settings"
+sleep 8
+dismiss_dialogs
+shot 20-settings-top
 anr_check settings-top && true
 
 step "identity: settings, bottom of the list"
 for i in 1 2 3 4 5 6; do swipe 540 1500 540 700 300; sleep 1; done
 sleep 3
-shot 22-settings-bottom
+shot 21-settings-bottom
 
 step "identity: about screen"
-tap_label "حول" about-entry
+dismiss_dialogs
+tap_any about-entry "حول" "About"
 sleep 8
-shot 23-about
+shot 22-about
 timeout 90 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
 timeout 30 adb pull /sdcard/ui.xml logs/ui-about-check.xml >/dev/null 2>&1 || true
-echo "about screen credit line present: $(grep -c 'تطوير بلال محمد' logs/ui-about-check.xml 2>/dev/null || echo 0)"
-timeout 60 adb logcat -d > logs/logcat-about.txt 2>/dev/null || true
+echo "about credit ar: $(grep -c 'تطوير بلال محمد' logs/ui-about-check.xml 2>/dev/null || echo 0) en: $(grep -c 'Developed by Belal Mohamed' logs/ui-about-check.xml 2>/dev/null || echo 0)"
+echo "upstream name left on about: $(grep -ci 'ritesh' logs/ui-about-check.xml 2>/dev/null || echo 0)"
 swipe 540 1400 540 800 400
 sleep 3
-shot 24-about-scrolled
+shot 23-about-scrolled
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
 
 step "identity: appearance and theme"
 for i in 1 2 3 4 5 6; do swipe 540 700 540 1500 300; sleep 1; done
 sleep 2
-tap_label "المظهر" appearance
+dismiss_dialogs
+tap_any appearance "المظهر" "Appearance"
 sleep 8
-shot 25-appearance
+shot 24-appearance
 anr_check appearance && true
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 4
-shot 26-home-again
+shot 25-home-again
 
 step "identity: launcher icon"
 timeout 30 adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+sleep 6
+dismiss_dialogs
+shot 26-launcher
+timeout 30 adb shell input swipe 540 1500 540 400 250 >/dev/null 2>&1 || true
 sleep 5
-shot 27-launcher
-timeout 30 adb shell input swipe 540 1600 540 500 300 >/dev/null 2>&1 || true
-sleep 4
-shot 28-app-drawer
+shot 27-app-drawer
 
 step "done"
 pkill -f "http.server" >/dev/null 2>&1 || true
