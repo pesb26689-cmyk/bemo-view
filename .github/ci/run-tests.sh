@@ -353,12 +353,24 @@ else
 fi
 
 step "identity: update prompt against a newer release"
-if [ -n "${CI_BASE_CODE:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
-  NEW=$((CI_BASE_CODE + 1))
-  SRC=$(ls out/*x86_64*.apk 2>/dev/null | head -1)
-  if [ -n "$SRC" ]; then
-    cp "$SRC" "out/mpvRx-x86_64-ci-$NEW.apk"
-    gh release create "ci-$NEW" "out/mpvRx-x86_64-ci-$NEW.apk" --title "temporary update test" \
+# The "already up to date" sheet from the previous check stays open and would swallow the next
+# tap, so close it first.
+tap_label "إلغاء" close-update-sheet || tap_label "Cancel" close-update-sheet || true
+timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+if [ -n "${GH_TOKEN:-}" ]; then
+  BASE=${CI_BASE_CODE:-}
+  if [ -z "$BASE" ]; then
+    BASE=$(gh release list --limit 30 --json tagName --jq '.[].tagName' | sed -n 's/^ci-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+  fi
+  NEW=$((BASE + 1))
+  UNI=$(ls out/*universal*signed*.apk out/*universal*.apk 2>/dev/null | head -1)
+  X86=$(ls out/*x86_64*signed*.apk out/*x86_64*.apk 2>/dev/null | head -1)
+  if [ -n "$UNI" ] && [ -n "$X86" ] && [ "$BASE" -gt 0 ] 2>/dev/null; then
+    cp "$UNI" "out/mpvRx-universal-ci-$NEW.apk"
+    cp "$X86" "out/mpvRx-x86_64-ci-$NEW.apk"
+    gh release create "ci-$NEW" "out/mpvRx-universal-ci-$NEW.apk" "out/mpvRx-x86_64-ci-$NEW.apk" \
+      --title "temporary update test" \
       --notes "Created by the emulator run to exercise the in-app update prompt. Removed automatically." \
       && echo "temporary release ci-$NEW created"
     sleep 5
