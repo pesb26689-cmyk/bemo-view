@@ -373,19 +373,24 @@ if [ -n "${GH_TOKEN:-}" ]; then
       --title "temporary update test" \
       --notes "Created by the emulator run to exercise the in-app update prompt. Removed automatically." \
       && echo "temporary release ci-$NEW created"
-    sleep 5
-    tap_any update-check2 "البحث عن تحديثات الآن" "Check for updates now"
-    sleep 12
+    # Let the releases/latest endpoint settle, then let the app's own launch check run: the
+    # automatic check is what has to work for him, not a tap on a button.
+    sleep 40
+    timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
+    sleep 3
+    timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    sleep 30
     shot 32-update-available
     if have_text 'يتوفر تحديث\|Update available' update-sheet-check; then
       echo "update prompt: yes"
     else
       echo "update prompt: no"
     fi
+    timeout 60 adb logcat -d > logs/logcat-update-check.txt 2>/dev/null || true
     tap_any update-download "تنزيل وتثبيت" "Download and install"
-    sleep 15
+    sleep 20
     shot 33-update-downloading
-    sleep 25
+    sleep 30
     shot 34-update-install-state
     timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
     sleep 3
