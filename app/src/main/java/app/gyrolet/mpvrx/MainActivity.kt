@@ -19,6 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -191,11 +192,21 @@ open class MainActivity : AppCompatActivity() {
   ) =
     startForResultOrToast(intent, requestCode) { target -> super.startActivityForResult(target, requestCode, options) }
 
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Match REX Player's splash handoff: use only Android's system SplashScreen and hand
     // directly into the real UI. Do not draw a second Compose logo/title layer afterwards.
     installSplashScreen()
     super.onCreate(savedInstanceState)
+    // Persist the default for every other activity and for later launches; the context above is
+    // already Arabic for this first screen.
+    runCatching {
+      val localePrefs = getSharedPreferences("bemo_view_locale", MODE_PRIVATE)
+      if (!localePrefs.getBoolean("default_arabic_applied", false)) {
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        localePrefs.edit().putBoolean("default_arabic_applied", true).apply()
+      }
+    }
     openUpdateSheet = intent.getBooleanExtra("open_update_sheet", false)
     intent.removeExtra("open_update_sheet")
 
@@ -323,7 +334,18 @@ open class MainActivity : AppCompatActivity() {
     // An override configuration is re-merged by the framework on every configuration change.
     // createConfigurationContext() is not, so rotation would drop the scale on devices that
     // handle the rotation themselves instead of recreating the activity.
-    applyOverrideConfiguration(appUiScaleOverrideConfiguration(newBase, appearancePreferences.appUiScale.get()))
+    val overrideConfiguration =
+      appUiScaleOverrideConfiguration(newBase, appearancePreferences.appUiScale.get())
+    // Arabic is the default language on a fresh install, set in the same override configuration so
+    // it is in place before any resource loads. This runs once: an explicit choice in Settings is
+    // persisted by AppCompat and wins from then on.
+    val localePrefs = newBase.getSharedPreferences("bemo_view_locale", android.content.Context.MODE_PRIVATE)
+    if (!localePrefs.getBoolean("default_arabic_applied", false)) {
+      val arabic = java.util.Locale("ar")
+      overrideConfiguration.setLocale(arabic)
+      overrideConfiguration.setLayoutDirection(arabic)
+    }
+    applyOverrideConfiguration(overrideConfiguration)
     super.attachBaseContext(newBase)
   }
 

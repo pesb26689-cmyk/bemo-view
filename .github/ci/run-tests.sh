@@ -160,6 +160,11 @@ timeout 30 adb logcat -c >/dev/null 2>&1 || true
 timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > logs/start-home.txt 2>&1 || true
 sleep 20
 shot 01-home
+if have_text 'مقاطع فيديو\|الإعدادات\|الرئيسية' fresh-launch-locale; then
+  echo "arabic ui on fresh launch: yes"
+else
+  echo "arabic ui on fresh launch: no"
+fi
 front
 timeout 60 adb logcat -d > logs/logcat-home.txt 2>/dev/null || true
 
