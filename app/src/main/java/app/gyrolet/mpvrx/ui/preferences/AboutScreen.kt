@@ -66,7 +66,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.domain.update.UpdateManager
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
@@ -225,32 +224,15 @@ object AboutScreen : ScrollableSettingsScreen {
           PreferenceCard {
             val isAutoUpdateEnabled by updateViewModel.isAutoUpdateEnabled.collectAsState()
             val isAutoInstallEnabled by updateViewModel.isAutoInstallEnabled.collectAsState()
-            val usesCiUpdates by updateViewModel.usesCiUpdates.collectAsState()
-            if (UpdateManager.supportsCiUpdates) {
-              val updateState by updateViewModel.uiState.collectAsState()
-              SwitchPreference(
-                title = { Text(stringResource(R.string.update_use_ci_builds)) },
-                summary = { Text(stringResource(R.string.update_use_ci_builds_summary)) },
-                value = usesCiUpdates,
-                onValueChange = updateViewModel::toggleCiUpdates,
-                enabled = !updateState.isDownloading && !updateState.isInstalling && !updateState.awaitingApproval,
-                modifier = Modifier.settingsSearchTarget(R.string.update_use_ci_builds),
-              )
-              if (!usesCiUpdates) {
-                PreferenceDivider()
-              }
-            }
-            if (!usesCiUpdates) {
-              SwitchPreference(
-                value = isAutoUpdateEnabled,
-                onValueChange = updateViewModel::toggleAutoUpdate,
-                title = { Text(stringResource(R.string.ui_auto_check_for_updates)) },
-                summary = { Text(stringResource(R.string.ui_check_on_startup)) },
-                modifier = Modifier.settingsSearchTarget(R.string.ui_auto_check_for_updates),
-              )
-            }
+            SwitchPreference(
+              value = isAutoUpdateEnabled,
+              onValueChange = updateViewModel::toggleAutoUpdate,
+              title = { Text(stringResource(R.string.ui_auto_check_for_updates)) },
+              summary = { Text(stringResource(R.string.ui_check_on_startup)) },
+              modifier = Modifier.settingsSearchTarget(R.string.ui_auto_check_for_updates),
+            )
 
-            if (!usesCiUpdates && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
               PreferenceDivider()
               SwitchPreference(
                 value = isAutoInstallEnabled,

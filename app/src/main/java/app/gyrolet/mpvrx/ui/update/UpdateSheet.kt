@@ -75,7 +75,6 @@ fun UpdateSheet(
         when {
           state.readyToInstall -> R.string.update_ready_to_install
           latestVersion.isNullOrBlank() -> R.string.pref_section_updates
-          release.isCiBuild -> R.string.update_beta_available
           else -> R.string.update_available
         },
       ),
