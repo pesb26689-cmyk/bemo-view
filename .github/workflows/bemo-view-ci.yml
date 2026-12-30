@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :app:assembleStandardRelease -PtargetAbi=arm64-v8a,x86_64 \
+          ./gradlew :app:assembleStandardRelease -PtargetAbi=arm64-v8a,armeabi-v7a,x86_64 \
             -PciUpdateBaseCode="$CI_BASE_CODE" -PciStableVersion=3.5.0 \
             --no-daemon --max-workers=2 --stacktrace
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
@@ -92,9 +92,10 @@ jobs:
           cp "$ARM" "out/mpvRx-arm64-v8a-ci-$CI_BASE_CODE.apk"
           cp "$X86" "out/mpvRx-x86_64-ci-$CI_BASE_CODE.apk"
           cp "$UNI" "out/mpvRx-universal-ci-$CI_BASE_CODE.apk"
-          # The handover file is the arm64-v8a build: the one every current phone installs, and a
-          # third of the universal download. The universal APK still ships for the emulator pass.
+          # Handover files: the arm64-v8a build every current phone installs, and the universal APK
+          # (arm64-v8a, armeabi-v7a, x86_64) as a fallback that installs on any phone.
           cp "$ARM" out/bemo-view.apk
+          cp "$UNI" out/bemo-view-universal.apk
           echo "universal ABI list:"; "$ZIPALIGN" -c -v 4 "$UNI" >/dev/null 2>&1 || true
           unzip -l "$UNI" | awk '/lib\// {split($4,a,"/"); print a[2]}' | sort -u
           ls -la out
@@ -116,7 +117,7 @@ jobs:
           gh release view ci-latest >/dev/null 2>&1 || \
             gh release create ci-latest --title "Bemo View CI build" \
               --notes "Rolling CI build. The newest signed APK and its emulator screenshots."
-          gh release upload ci-latest out/*-signed.apk out/bemo-view.apk --clobber
+          gh release upload ci-latest out/*-signed.apk out/bemo-view.apk out/bemo-view-universal.apk --clobber
           gh release view "ci-$CI_BASE_CODE" --json assets --jq '.assets[].name'
 
   emulator-tests:
