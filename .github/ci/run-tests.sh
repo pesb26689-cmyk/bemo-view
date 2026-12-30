@@ -352,56 +352,47 @@ else
   echo "already-latest state: no"
 fi
 
-step "identity: update prompt against a newer release"
-# The "already up to date" sheet from the previous check stays open and would swallow the next
-# tap, so close it first.
+step "identity: update prompt against the previous real release"
+# No invented release: install the arm64/x86_64 APK of the previous versioned release, a genuine
+# earlier build, and let its own launch check find this build. The prompt then carries the real
+# release title and the real package line.
 tap_label "إلغاء" close-update-sheet || tap_label "Cancel" close-update-sheet || true
 timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
-if [ -n "${GH_TOKEN:-}" ]; then
-  BASE=${CI_BASE_CODE:-}
-  if [ -z "$BASE" ]; then
-    BASE=$(gh release list --limit 30 --json tagName --jq '.[].tagName' | sed -n 's/^ci-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
-  fi
-  NEW=$((BASE + 1))
-  UNI=$(ls out/*universal*signed*.apk out/*universal*.apk 2>/dev/null | head -1)
-  X86=$(ls out/*x86_64*signed*.apk out/*x86_64*.apk 2>/dev/null | head -1)
-  if [ -n "$UNI" ] && [ -n "$X86" ] && [ "$BASE" -gt 0 ] 2>/dev/null; then
-    cp "$UNI" "out/mpvRx-universal-ci-$NEW.apk"
-    cp "$X86" "out/mpvRx-x86_64-ci-$NEW.apk"
-    gh release create "ci-$NEW" "out/mpvRx-universal-ci-$NEW.apk" "out/mpvRx-x86_64-ci-$NEW.apk" \
-      --title "temporary update test" \
-      --notes "Created by the emulator run to exercise the in-app update prompt. Removed automatically." \
-      && echo "temporary release ci-$NEW created"
-    # Let the releases/latest endpoint settle, then let the app's own launch check run: the
-    # automatic check is what has to work for him, not a tap on a button.
-    sleep 40
-    timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
-    sleep 3
-    timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-    sleep 30
-    shot 32-update-available
-    if have_text 'يتوفر تحديث\|Update available' update-sheet-check; then
-      echo "update prompt: yes"
+if [ -n "${GH_TOKEN:-}" ] && [ -n "${CI_BASE_CODE:-}" ]; then
+  PREV=$((CI_BASE_CODE - 1))
+  mkdir -p prev
+  if gh release download "ci-$PREV" -D prev -p '*x86_64*' --clobber >/dev/null 2>&1; then
+    PREVAPK=$(ls prev/*.apk 2>/dev/null | head -1)
+    echo "installing previous release ci-$PREV: $PREVAPK ($(stat -c%s "$PREVAPK" 2>/dev/null) bytes)"
+    if timeout 420 adb install -r -d -g --no-streaming "$PREVAPK" > logs/install-previous.txt 2>&1; then
+      echo "previous release installed: $(adb shell dumpsys package $PKG | grep -m1 versionCode | tr -d '\r')"
+      sleep 5
+      timeout 30 adb shell am force-stop $PKG >/dev/null 2>&1 || true
+      sleep 3
+      timeout 60 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+      sleep 35
+      shot 32-update-available
+      if have_text 'Update Available\|يتوفر تحديث' update-sheet-check; then
+        echo "update prompt: yes"
+      else
+        echo "update prompt: no"
+      fi
+      timeout 60 adb logcat -d > logs/logcat-update-check.txt 2>/dev/null || true
+      tap_any update-download "تنزيل وتثبيت" "Download and install"
+      sleep 20
+      shot 33-update-downloading
+      sleep 30
+      shot 34-update-install-state
+      timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+      sleep 3
     else
-      echo "update prompt: no"
+      echo "previous release install failed"; tail -3 logs/install-previous.txt
     fi
-    timeout 60 adb logcat -d > logs/logcat-update-check.txt 2>/dev/null || true
-    tap_any update-download "تنزيل وتثبيت" "Download and install"
-    sleep 20
-    shot 33-update-downloading
-    sleep 30
-    shot 34-update-install-state
-    timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-    sleep 3
-    gh release delete "ci-$NEW" --yes --cleanup-tag && echo "temporary release removed"
+  else
+    echo "previous release ci-$PREV has no x86_64 asset"
   fi
 fi
-timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 4
-timeout 30 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 4
-shot 25-home-again
 
 step "identity: installed icon and label"
 timeout 60 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null 2>&1 || true

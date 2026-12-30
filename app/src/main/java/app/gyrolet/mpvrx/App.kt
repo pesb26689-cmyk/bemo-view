@@ -133,7 +133,25 @@ class App :
   }
 
   override fun attachBaseContext(base: android.content.Context) {
-    super.attachBaseContext(base)
+    // Arabic is the default language on a fresh install. Deciding it here, before any activity or
+    // resource is loaded, is deterministic. Applying it later from MainActivity.onCreate only took
+    // effect when AppCompat's activity recreate landed in time, which is why some launches came up
+    // in the system language. An explicit choice made in Settings still wins: this runs once, and
+    // AppCompat's own per-app locale overrides it afterwards.
+    val defaultLocalePrefs =
+      base.getSharedPreferences("bemo_view_locale", android.content.Context.MODE_PRIVATE)
+    val effectiveBase =
+      if (defaultLocalePrefs.getBoolean("default_arabic_applied", false)) {
+        base
+      } else {
+        val arabic = java.util.Locale("ar")
+        val config = android.content.res.Configuration(base.resources.configuration)
+        config.setLocale(arabic)
+        config.setLayoutDirection(arabic)
+        defaultLocalePrefs.edit().putBoolean("default_arabic_applied", true).apply()
+        base.createConfigurationContext(config)
+      }
+    super.attachBaseContext(effectiveBase)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && Process.isIsolated()) return
     AppLogging.ensureInstalled()
     // Before content providers and onCreate run, so no startup crash escapes the handler. The
