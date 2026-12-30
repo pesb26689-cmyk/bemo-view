@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :app:assembleStandardRelease -PtargetAbi=arm64-v8a,x86_64 \
+          ./gradlew :app:assembleStandardRelease -PtargetAbi=arm64-v8a,armeabi-v7a,x86_64 \
             -PciUpdateBaseCode="$CI_BASE_CODE" -PciStableVersion=3.5.0 \
             --no-daemon --max-workers=2 --stacktrace
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort | tail -1)
@@ -87,10 +87,15 @@ jobs:
           done
           ARM=$(ls out/*arm64-v8a*signed.apk | head -1)
           X86=$(ls out/*x86_64*signed.apk | head -1)
+          UNI=$(ls out/*universal*signed.apk | head -1)
           # Asset names the in-app updater resolves: mpvRx-<abi>-<tag>.apk under tag ci-<base>.
           cp "$ARM" "out/mpvRx-arm64-v8a-ci-$CI_BASE_CODE.apk"
           cp "$X86" "out/mpvRx-x86_64-ci-$CI_BASE_CODE.apk"
-          cp "$ARM" out/bemo-view.apk
+          cp "$UNI" "out/mpvRx-universal-ci-$CI_BASE_CODE.apk"
+          # The handover file is the universal APK: arm64-v8a, armeabi-v7a and x86_64 in one package.
+          cp "$UNI" out/bemo-view.apk
+          echo "universal ABI list:"; "$ZIPALIGN" -c -v 4 "$UNI" >/dev/null 2>&1 || true
+          unzip -l "$UNI" | awk '/lib\// {split($4,a,"/"); print a[2]}' | sort -u
           ls -la out
       # Artifact storage on this account is over quota, so the APKs travel through releases: no
       # artifact minutes, a stable handover link, and the versioned tag the updater reads.
@@ -104,6 +109,7 @@ jobs:
           gh release create "ci-$CI_BASE_CODE" \
             "out/mpvRx-arm64-v8a-ci-$CI_BASE_CODE.apk" \
             "out/mpvRx-x86_64-ci-$CI_BASE_CODE.apk" \
+            "out/mpvRx-universal-ci-$CI_BASE_CODE.apk" \
             --title "3.5.0 ($RUN_NUMBER)" \
             --notes "Bemo View 3.5.0, build $RUN_NUMBER."
           gh release view ci-latest >/dev/null 2>&1 || \
@@ -142,12 +148,24 @@ jobs:
           set -euo pipefail
           mkdir -p out
           gh release download ci-latest -D out -p '*x86_64*' --clobber
+          gh release download ci-latest -D out -p '*universal*' --clobber
           ls -la out
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # An older API level first: a minSdk or ABI mistake shows up here as a refused install.
+      - name: Install and launch on Android 11 (API 30)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash .github/ci/smoke-test.sh
       - name: Run emulator tests
         env:
           GH_TOKEN: ${{ github.token }}
